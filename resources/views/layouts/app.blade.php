@@ -147,9 +147,10 @@
 
                     @php($user = auth()->user())
                     @php($adminRoleId = 1)
+                    @php($isAdmin = $user?->id_role === $adminRoleId)
                     <ul class="dropdown-menu dropdown-menu-end profile-menu">
                         <li class="px-3 pt-1 pb-2">
-                            <div style="font-size: 13px; font-weight: 700; color: #1a1a2e;">{{ $user->nama_lengkap ?? $user->username ?? 'Administrator' }}</div>
+                            <div style="font-size: 13px; font-weight: 700; color: #1a1a2e;">{{ $user?->nama_lengkap ?? $user?->username ?? 'Administrator' }}</div>
                             <div style="font-size: 11px; color: #8892a4;">{{ $user?->email ?: '-' }}</div>
                         </li>
                         <li><hr class="dropdown-divider my-1"></li>
@@ -160,7 +161,7 @@
                             </a>
                         </li>
 
-                        @if($user->id_role === $adminRoleId)
+                        @if($isAdmin)
                         <li>
                             <a href="{{ route('manage-user') }}" class="dropdown-item d-flex align-items-center">
                                 <i class="bi bi-people me-2"></i> Manajemen User
@@ -168,7 +169,7 @@
                         </li>
                         @endif
 
-                        @if($user->id_role === $adminRoleId)
+                        @if($isAdmin)
                         <li>
                             <a href="http://192.168.222.152:8080/" target="blank" class="dropdown-item d-flex align-items-center">
                                 <i class="bi bi-arrow-repeat me-2"></i> ETL

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('Dispenda')->name('dispenda.')->group(function () {
+Route::middleware('auth')->prefix('Dispenda')->name('dispenda.')->group(function () {
 
     Route::get('/dashboard', [DispendaController::class, 'index'])
         ->name('dashboard');
@@ -17,11 +17,11 @@ Route::prefix('Dispenda')->name('dispenda.')->group(function () {
     Route::get('/tagihan', [DispendaController::class, 'dataTagihan'])
         ->name('tagihan');
 
-    Route::get('/tagihan/{id}', [DispendaController::class, 'detailTagihan'])
-        ->name('tagihan.detail');
-
     Route::get('/tagihan-export', [DispendaController::class, 'exportTagihan'])
         ->name('tagihan.export');
+
+    Route::get('/tagihan/{id}', [DispendaController::class, 'detailTagihan'])
+        ->name('tagihan.detail');
 
     Route::get('/objek-pajak', [DispendaController::class, 'objekPajak'])
         ->name('objek-pajak');

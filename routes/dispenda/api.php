@@ -1,7 +1,8 @@
 <?php
 
-use App\Http\Controllers\Dispenda\DispendaApiController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\Dispenda\DispendaController;
 
 /*
 |--------------------------------------------------------------------------
@@ -15,32 +16,51 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('dispenda')->group(function () {
 
     /**
-     * GET /api/dispenda/years
-     * Ambil daftar tahun yang tersedia di database
+     * GET /api/dispenda/wajib-pajak
+     * Data wajib pajak dari DWH
      */
-    Route::get('/years', [DispendaApiController::class, 'getYears'])
-        ->name('dispenda.api.years');
+    Route::get('/wajib-pajak', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.dim_dispenda_wajib_pajak')->get());
+    });
 
     /**
-     * GET /api/dispenda/index
-     * Ambil summary + detail data wajib pajak
-     * Query params: ?tahun=2023&search=banda&per_page=25
+     * GET /api/dispenda/tagihan
+     * Data tagihan dari DWH
      */
-    Route::get('/index', [DispendaApiController::class, 'getIndex'])
-        ->name('dispenda.api.index');
+    Route::get('/tagihan', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.fact_dispenda_tagihan')->get());
+    });
 
     /**
-     * GET /api/dispenda/detail/{kode_kabupaten}
-     * Ambil detail data per kabupaten/kota
+     * GET /api/dispenda/pembayaran
+     * Data pembayaran dari DWH
      */
-    Route::get('/detail/{kode_kabupaten}', [DispendaApiController::class, 'getDetail'])
-        ->name('dispenda.api.detail');
+    Route::get('/pembayaran', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.fact_dispenda_pembayaran')->get());
+    });
 
     /**
-     * GET /api/dispenda/tren
-     * Ambil data tren untuk chart
-     * Query params: ?kode_kab=1101&tahun_mulai=2020&tahun_akhir=2023
+     * GET /api/dispenda/objek-pajak
+     * Data objek pajak dari DWH
      */
-    Route::get('/tren', [DispendaApiController::class, 'getTren'])
-        ->name('dispenda.api.tren');
+    Route::get('/objek-pajak', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.dim_dispenda_objek_pajak')->get());
+    });
+
+    /**
+     * GET /api/dispenda/kategori-pajak
+     * Data kategori pajak dari DWH
+     */
+    Route::get('/kategori-pajak', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.dim_dispenda_kategori_pajak')->get());
+    });
+
+    /**
+     * GET /api/dispenda/wilayah
+     * Data wilayah (kabupaten/kota) dari DWH
+     */
+    Route::get('/wilayah', function () {
+        return response()->json(DB::connection('mysql')->table('dwh.dim_dukcapil_kabupaten_kota')->get());
+    });
+
 });
