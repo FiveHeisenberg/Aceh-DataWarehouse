@@ -95,14 +95,10 @@
                             <div class="icon-badge" style="background-color: #ede9fe; color: #6d28d9;"><i class="bi bi-graph-up-arrow"></i></div>
                             <div class="min-w-0">
                                 <p class="stat-label mb-0">Pertumbuhan Objek</p>
-                                <p class="stat-value mt-1 mb-0">{{ ($statistics['pertumbuhan'] ?? 0) > 0 ? '+' : '' }}{{ number_format((float) ($statistics['pertumbuhan'] ?? 0), 1, ',', '.') }}%</p>
+                                <p class="stat-value mt-1 mb-0" style="font-size: 1.15rem; color: #6b7280;">Belum Tersedia</p>
                             </div>
                         </div>
-                        @if (($statistics['objekTahunIni'] ?? null) !== null)
-                            <p class="mb-0" style="font-size: .75rem; color: #6b7280;">{{ number_format((int) $statistics['objekTahunIni'], 0, ',', '.') }} objek masuk pada {{ $statistics['tahunAcuan'] }} (tahun berjalan)</p>
-                        @else
-                            <p class="mb-0" style="font-size: .75rem; color: #6b7280;">Pertumbuhan dibanding tahun sebelumnya</p>
-                        @endif
+                        <p class="mb-0" style="font-size: .75rem; color: #6b7280;">data historis tanggal pendaftaran belum tersedia di DWH</p>
                     </div>
                 </div>
             </div>

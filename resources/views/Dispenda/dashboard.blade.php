@@ -1,7 +1,5 @@
 @php
     $rp = fn ($v) => 'Rp ' . number_format((float) ($v ?? 0), 0, ',', '.');
-    // Server-side jumlah baris untuk tabel wilayah, tanpa prefix "Kabupaten "/"Kota ".
-    $wilayahLabel = fn (?string $n) => preg_replace('/^(Kabupaten |Kota )\s*/i', '', (string) $n);
 @endphp
 @extends('layouts.app')
 
@@ -22,11 +20,14 @@
         .panel-sub { font-size: .75rem; color: #6b7280; }
         .map-legend {
             position: absolute; bottom: 12px; left: 12px; z-index: 500;
-            background: rgba(255, 255, 255, .93); border: 1px solid #e5e7eb;
-            border-radius: .5rem; padding: .5rem .75rem; box-shadow: 0 1px 3px rgba(0,0,0,.1);
+            background: rgba(255, 255, 255, .88); border: 1px solid rgba(148, 163, 184, .45);
+            border-radius: .75rem; padding: .5rem .75rem; box-shadow: 0 8px 18px rgba(15, 23, 42, .08);
+            backdrop-filter: blur(3px);
         }
-        .map-gradient { height: 8px; width: 6rem; border-radius: 999px; background: linear-gradient(to right, rgb(254,240,138), rgb(249,115,22), rgb(220,38,38), rgb(127,29,29)); }
-        .map-tip { font-size: .75rem; }
+    .map-gradient { height: 8px; width: 7.2rem; border-radius: 999px; background: linear-gradient(to right, rgba(254,243,199,0.82), rgba(250,204,21,0.8), rgba(249,115,22,0.8), rgba(220,38,38,0.82), rgba(127,29,29,0.9)); }
+        .map-tip { font-size: .75rem; background: rgba(15, 23, 42, 0.9); color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; box-shadow: 0 10px 20px rgba(15,23,42,0.18); }
+        .map-tip .leaflet-popup-content-wrapper { background: rgba(15, 23, 42, 0.9); color: #fff; border-radius: 8px; }
+        .map-tip .leaflet-popup-content { margin: 10px 12px; }
     </style>
 @endpush
 
@@ -37,11 +38,11 @@
             <form method="GET" action="{{ route('dispenda.dashboard') }}" id="filter-dashboard" class="d-flex flex-column flex-sm-row align-items-sm-start justify-content-between gap-3">
                 <div>
                     <h1 class="h3 fw-bold mb-0" style="color: #111827;">Data Pendapatan Daerah Provinsi Aceh</h1>
-                    <p class="mb-0 mt-1" style="font-size: .875rem; color: #6b7280;">Cakupan data: {{ $tahun }}, 23 kabupaten/kota.</p>
+                    <p class="mb-0 mt-1" style="font-size: .875rem; color: #6b7280;">Cakupan data: 23 kabupaten/kota, akumulasi seluruh pembayaran.</p>
                 </div>
-                <div class="d-flex gap-2 flex-shrink-0">
+                <div class="d-flex gap-2 align-items-center flex-shrink-0">
                     <div>
-                        <label for="filter-tahun" class="visually-hidden">Pilih tahun</label>
+                        <label for="filter-tahun" class="panel-sub mb-0">Tahun tren</label>
                         <select name="tahun" id="filter-tahun" class="form-select form-select-sm shadow-sm" data-autosubmit>
                             @foreach ($availableYears as $y)
                                 <option value="{{ $y }}" @selected((int) $y === (int) $tahun)>{{ $y }}</option>
@@ -57,14 +58,14 @@
                     <div class="kpi-card p-3 h-100">
                         <p class="metric-label mb-0">Total Pendapatan</p>
                         <p class="metric-value mt-2 mb-0">{{ $rp($totalPendapatan) }}</p>
-                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">akumulasi pembayaran Lunas</p>
+                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">realisasi pembayaran pajak (akumulasi)</p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
                     <div class="kpi-card p-3 h-100">
                         <p class="metric-label mb-0">Target Realisasi</p>
-                        <p class="metric-value mt-2 mb-0"><i class="bi bi-graph-up-arrow me-1" style="color: #0d9488;"></i>+{{ $targetRealisasi }}%</p>
-                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">dibanding tahun sebelumnya</p>
+                        <p class="metric-value mt-2 mb-0" style="font-size: 1.15rem; color: #6b7280;">Belum Tersedia</p>
+                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">data target belum diatur di DWH</p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
@@ -90,13 +91,13 @@
                         <div class="d-flex align-items-start justify-content-between mb-3">
                             <div>
                                 <h2 class="panel-title mb-0">Sebaran Pendapatan Daerah</h2>
-                                <p class="panel-sub mb-0">Kepadatan pendapatan per kabupaten/kota</p>
+                                <p class="panel-sub mb-0">Realisasi pajak per kabupaten/kota</p>
                             </div>
                         </div>
                         <div class="position-relative">
                             <div id="peta-pendapatan" style="height: 420px; border-radius: .75rem; background-color: #e0f2fe;"></div>
                             <div class="map-legend">
-                                <p class="mb-1" style="font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: #6b7280;">Pendapatan</p>
+                                <p class="mb-1" style="font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: #6b7280;">Realisasi</p>
                                 <div class="d-flex align-items-center gap-2">
                                     <span style="font-size: 10px; color: #6b7280;">Rendah</span>
                                     <div class="map-gradient"></div>
@@ -109,15 +110,23 @@
 
                 <div class="col-12 col-lg-4">
                     <div class="panel-card">
-                        <h2 class="panel-title mb-0">Tren Penerimaan Pajak</h2>
-                        <p class="panel-sub mb-3">tagihan lunas per bulan jatuh tempo</p>
-                        <div style="height: 356px;"><canvas id="chart-tren"></canvas></div>
-                        <div class="mt-3 w-100">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <h2 class="panel-title mb-0">Tren Penerimaan Pajak</h2>
+                            <span class="badge bg-light text-secondary border" style="font-size: 10px;" title="Data real-time mengikuti sinkronisasi DWH">Data DWH</span>
+                        </div>
+                        <p class="panel-sub mb-3">pembayaran aktual per tanggal bayar &middot; tahun {{ $tahun }}</p>
+                        <div style="height: 320px;"><canvas id="chart-tren"></canvas></div>
+                        @if ($tanpaTanggalPendapatan > 0)
+                            <div class="alert alert-warning py-1 px-2 mb-2 mt-2" style="font-size: .75rem;">
+                                <i class="bi bi-info-circle me-1"></i> Terdapat realisasi sebesar {{ $rp($tanpaTanggalPendapatan) }} yang tidak memiliki tanggal bayar spesifik sehingga belum masuk grafik bulanan.
+                            </div>
+                        @endif
+                        <div class="w-100">
                             <label for="filter-wilayah" class="panel-sub d-block mb-1">Tampilkan tren</label>
                             <select name="wilayah_id" id="filter-wilayah" form="filter-dashboard" class="form-select form-select-sm shadow-sm" data-autosubmit>
                                 <option value="all">Seluruh Aceh (total)</option>
                                 @foreach ($wilayahOptions as $w)
-                                    <option value="{{ $w['id'] }}" @selected((string) $w['id'] === (string) $wilayahId)>{{ $wilayahLabel($w['name']) }}</option>
+                                    <option value="{{ $w['id'] }}" @selected((string) $w['id'] === (string) $wilayahId)>{{ $w['name'] }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -141,11 +150,11 @@
 
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <caption class="visually-hidden">Total pendapatan pajak per kabupaten/kota tahun {{ $tahun }}</caption>
+                        <caption class="visually-hidden">Realisasi pendapatan pajak per kabupaten/kota, akumulasi seluruh pembayaran</caption>
                         <thead>
                             <tr>
                                 <th scope="col" class="text-uppercase" style="font-size: .75rem; color: #6b7280;">Kabupaten/Kota</th>
-                                <th scope="col" class="text-uppercase" style="font-size: .75rem; color: #6b7280;">Tahun</th>
+                                <th scope="col" class="text-uppercase" style="font-size: .75rem; color: #6b7280;">Periode</th>
                                 <th scope="col" class="text-end text-uppercase" style="font-size: .75rem; color: #6b7280;">Total Pendapatan</th>
                             </tr>
                         </thead>
@@ -153,7 +162,7 @@
                             @forelse ($revenueByRegency as $row)
                                 <tr data-nama="{{ strtolower($row['name']) }}">
                                     <td class="fw-medium" style="color: #111827;">{{ $row['name'] }}</td>
-                                    <td style="color: #6b7280;">{{ $tahun }}</td>
+                                    <td style="color: #6b7280;">Akumulasi</td>
                                     <td class="text-end fw-medium" style="color: #111827;">{{ $rp($row['total']) }}</td>
                                 </tr>
                             @empty
@@ -178,4 +187,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="{{ asset('js/Dispenda/filters.js') }}"></script>
 <script src="{{ asset('js/Dispenda/dashboard.js') }}"></script>
+<script>
+    // Memuat ulang data dari DWH saat halaman dibuka / refresh manual. Polling otomatis dihilangkan agar tidak mengganggu interaksi/filter pengguna.
+</script>
 @endpush

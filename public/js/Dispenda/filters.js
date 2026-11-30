@@ -3,9 +3,9 @@
  * File: public/js/Dispenda/filters.js
  *
  * Baris filter memakai GET form biasa, jadi setiap perubahan = full page reload.
- * Script ini menutup dua jurang yang biasanya ditangani Inertia router.get:
+ * Script ini menutup dua hal yang tidak otomatis ada di form biasa:
  *   1. submit otomatis saat select berubah
- *   2. posisi scroll tetap sama setelah reload (ex preserveScroll: true)
+ *   2. posisi scroll tetap sama setelah reload
  */
 (function () {
     'use strict';

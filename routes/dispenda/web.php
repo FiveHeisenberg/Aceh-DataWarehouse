@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('Dispenda')->name('dispenda.')->group(function () {
+Route::middleware('auth')->prefix('Dispenda')->name('dispenda.')->group(function () {
 
     Route::get('/', [DispendaController::class, 'index'])
         ->name('index');

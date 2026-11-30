@@ -38,11 +38,12 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
     {
         $db = DB::connection('mysql');
 
-        // leftJoin: wajib_pajak dengan id_kabupaten_kota kosong tidak boleh terhapus dari export
+        // leftJoin + distinct: wajib_pajak yang id_kabupaten_kota-nya tidak ada di
+        // dim_wilayah_penduduk tidak boleh terhapus dari export
         $query = $db->table('dwh.fact_tagihan')
             ->join('dwh.dim_wajib_pajak', 'dwh.fact_tagihan.wajib_pajak_key', '=', 'dwh.dim_wajib_pajak.wajib_pajak_key')
             ->leftJoinSub(
-                $db->table('dwh.dim_wilayah')->select('id_kabupaten_kota', 'nama_kabupaten_kota')->distinct(),
+                $db->table('dwh.dim_wilayah_penduduk')->select('id_kabupaten_kota', 'nama_kabupaten_kota')->distinct(),
                 'wilayah',
                 'dwh.dim_wajib_pajak.id_kabupaten_kota',
                 '=',
