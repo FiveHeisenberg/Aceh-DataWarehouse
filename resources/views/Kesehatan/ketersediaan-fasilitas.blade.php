@@ -160,7 +160,7 @@
                         <th>Peringkat</th>
                         <th class="text-start">Kabupaten/Kota</th>
                         <th class="sortable" id="thSkor">Skor <span id="iconSkor">&#9670;</span></th>
-                        <th>Jumlah TT</th>
+                        <th>Jumlah Tempat Tidur RS</th>
                         <th>Jumlah Puskesmas</th>
                         <th>Kategori</th>
                     </tr>
