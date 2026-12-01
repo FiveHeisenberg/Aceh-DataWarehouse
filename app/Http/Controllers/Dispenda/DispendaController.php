@@ -43,13 +43,13 @@ class DispendaController extends Controller
 
         $db = DB::connection('mysql');
 
-        // Tahun pajak yang tersedia dari fact_dispenda_tagihan
-        $availableYears = $db->table('dwh.fact_dispenda_tagihan')
-            ->select('tahun_pajak')
-            ->whereNotNull('tahun_pajak')
+        // Tahun yang tersedia dari dim_dispenda_waktu (tabel waktu DWH Dispenda)
+        $availableYears = $db->table('dwh.dim_dispenda_waktu')
+            ->select('tahun')
+            ->whereNotNull('tahun')
             ->distinct()
-            ->orderBy('tahun_pajak', 'desc')
-            ->pluck('tahun_pajak')
+            ->orderBy('tahun', 'desc')
+            ->pluck('tahun')
             ->toArray();
 
         if (empty($availableYears)) {
@@ -75,21 +75,47 @@ class DispendaController extends Controller
             $wilayahId = 'all';
         }
 
+        // Base query untuk pembayaran dengan join ke dim_dispenda_waktu via waktu_bayar_key
+        $basePembayaran = $db->table('dwh.fact_dispenda_pembayaran as fp')
+            ->leftJoin('dwh.dim_dispenda_waktu as dw', 'fp.waktu_bayar_key', '=', 'dw.waktu_key');
+
         // Realisasi pendapatan = uang yang benar-benar diterima dari DWH Dispenda (fact_dispenda_pembayaran.total_bayar).
-        $totalPendapatan = $db->table('dwh.fact_dispenda_pembayaran')->sum('total_bayar');
+        // Filter tahun via dim_dispenda_waktu.tahun
+        $totalPendapatan = (clone $basePembayaran)
+            ->where('dw.tahun', $tahun)
+            ->sum('fp.total_bayar');
+
+        // Base query untuk tagihan dengan join ke dim_dispenda_waktu via waktu_key
+        $baseTagihan = $db->table('dwh.fact_dispenda_tagihan as ft')
+            ->leftJoin('dwh.dim_dispenda_waktu as dw', 'ft.waktu_key', '=', 'dw.waktu_key');
 
         // Total tunggakan = nominal tagihan yang belum lunas dari fact_dispenda_tagihan.
-        $totalTunggakan = $db->table('dwh.fact_dispenda_tagihan')
-            ->where('status_tagihan', 'Belum Lunas')
-            ->sum('nominal_tagihan');
+        // Filter tahun via dim_dispenda_waktu.tahun
+        $totalTunggakan = (clone $baseTagihan)
+            ->where('ft.status_tagihan', 'Belum Lunas')
+            ->where('dw.tahun', $tahun)
+            ->sum('ft.nominal_tagihan');
+
+        // Total ketetapan pajak = SUM(nominal_tagihan) dari fact_dispenda_tagihan.
+        // Filter tahun via dim_dispenda_waktu.tahun (sama dengan totalPendapatan & totalTunggakan)
+        $totalKetetapan = (clone $baseTagihan)
+            ->where('dw.tahun', $tahun)
+            ->sum('ft.nominal_tagihan');
+
+        // Efektivitas penagihan = Total Pendapatan / Total Ketetapan * 100%
+        $efektivitasPenagihan = $totalKetetapan > 0
+            ? round(($totalPendapatan / $totalKetetapan) * 100, 1)
+            : 0;
 
         // Jumlah tagihan lunas/belum lunas dari fact_dispenda_tagihan.
-        $jumlahLunas = $db->table('dwh.fact_dispenda_tagihan')
-            ->where('status_tagihan', 'Lunas')
+        $jumlahLunas = (clone $baseTagihan)
+            ->where('ft.status_tagihan', 'Lunas')
+            ->where('dw.tahun', $tahun)
             ->count();
 
-        $jumlahBelumLunas = $db->table('dwh.fact_dispenda_tagihan')
-            ->where('status_tagihan', 'Belum Lunas')
+        $jumlahBelumLunas = (clone $baseTagihan)
+            ->where('ft.status_tagihan', 'Belum Lunas')
+            ->where('dw.tahun', $tahun)
             ->count();
 
         $jumlahTagihan = $jumlahLunas + $jumlahBelumLunas;
@@ -98,11 +124,14 @@ class DispendaController extends Controller
         // Peta: realisasi pendapatan per kabupaten/kota dari DWH Dispenda (production-ready).
         // Query: fact_dispenda_tagihan → fact_dispenda_pembayaran → dim_dispenda_wajib_pajak → dim_dukcapil_kabupaten_kota
         // Join via surrogate keys: fact_tagihan_key, wajib_pajak_key
+        // Filter tahun pembayaran via dim_dispenda_waktu
         $revenueByRegency = $db->table('dwh.fact_dispenda_tagihan as ft')
             ->leftJoin('dwh.fact_dispenda_pembayaran as fp', 'ft.fact_tagihan_key', '=', 'fp.fact_tagihan_key')
+            ->leftJoin('dwh.dim_dispenda_waktu as dw', 'fp.waktu_bayar_key', '=', 'dw.waktu_key')
             ->leftJoin('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
             ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
             ->whereNotNull('k.nama_kabupaten_kota')
+            ->where('dw.tahun', $tahun)
             ->select('k.id_kabupaten_kota', 'k.nama_kabupaten_kota as wilayah')
             ->selectRaw('COALESCE(SUM(fp.total_bayar), 0) as total_nilai')
             ->groupBy('k.id_kabupaten_kota', 'k.nama_kabupaten_kota')
@@ -110,13 +139,14 @@ class DispendaController extends Controller
             ->get()
             ->map(function ($row) {
                 $total = (int) $row->total_nilai;
-                // value = juta bulat untuk skala warna, label diformat dari total yang sama
-                $juta = (int) round($total / 1_000_000);
+                // value = ratusan ribu (100rb) untuk skala warna lebih granular, label diformat dari total yang sama
+                // 315.000 → 3.15 (bukan 0), biar kabupaten kecil tetap kelihatan beda warna
+                $value = $total / 100_000;
 
                 return [
                     'id' => (string) $row->id_kabupaten_kota,
                     'name' => self::labelWilayah((string) $row->wilayah),
-                    'value' => $juta,
+                    'value' => $value,
                     'total' => $total,
                     'label' => self::formatRingkas($total),
                 ];
@@ -124,17 +154,19 @@ class DispendaController extends Controller
             ->values()
             ->all();
 
+        // Grafik tren bulanan pembayaran per tahun yang dipilih (via dim_dispenda_waktu)
         $bulanPendapatan = $db->table('dwh.fact_dispenda_pembayaran as fp')
-            ->selectRaw('MONTH(fp.tanggal_bayar) as bulan, SUM(fp.total_bayar) as total')
-            ->whereNotNull('fp.tanggal_bayar')
-            ->whereYear('fp.tanggal_bayar', $tahun)
+            ->leftJoin('dwh.dim_dispenda_waktu as dw', 'fp.waktu_bayar_key', '=', 'dw.waktu_key')
+            ->selectRaw('dw.bulan as bulan, SUM(fp.total_bayar) as total')
+            ->whereNotNull('fp.waktu_bayar_key')
+            ->where('dw.tahun', $tahun)
             ->when(
                 $wilayahId !== 'all',
                 fn ($q) => $q->join('dwh.fact_dispenda_tagihan as ft', 'fp.fact_tagihan_key', '=', 'ft.fact_tagihan_key')
                     ->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
                     ->where('wp.id_kabupaten_kota', $wilayahId)
             )
-            ->groupBy('bulan')
+            ->groupBy('dw.bulan')
             ->pluck('total', 'bulan');
 
         $taxTrend = [];
@@ -145,26 +177,25 @@ class DispendaController extends Controller
             ];
         }
 
-        // Pembayaran tanpa tanggal (data incomplete dari API)
+        // Pembayaran tanpa tanggal (data incomplete dari API) - filter tahun via tagihan waktu_key
         $tanpaTanggalPendapatan = $db->table('dwh.fact_dispenda_pembayaran as fp')
-            ->when(
-                $tahun,
-                fn ($q) => $q->join('dwh.fact_dispenda_tagihan as ft', 'fp.fact_tagihan_key', '=', 'ft.fact_tagihan_key')
-                    ->where('ft.tahun_pajak', $tahun)
-            )
+            ->leftJoin('dwh.fact_dispenda_tagihan as ft', 'fp.fact_tagihan_key', '=', 'ft.fact_tagihan_key')
+            ->leftJoin('dwh.dim_dispenda_waktu as dw', 'ft.waktu_key', '=', 'dw.waktu_key')
             ->when(
                 $wilayahId !== 'all',
                 fn ($q) => $q->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
                     ->where('wp.id_kabupaten_kota', $wilayahId)
             )
             ->whereNull('fp.tanggal_bayar')
+            ->where('dw.tahun', $tahun)
             ->sum('fp.total_bayar');
 
         return view('Dispenda.dashboard', [
             'tahun' => (int) $tahun,
             'availableYears' => array_map('intval', $availableYears),
             'totalPendapatan' => (int) $totalPendapatan,
-            'targetRealisasi' => null,
+            'totalKetetapan' => (int) $totalKetetapan,
+            'efektivitasPenagihan' => $efektivitasPenagihan,
             'totalTunggakan' => (int) $totalTunggakan,
             'rasioKepatuhan' => round($rasioKepatuhan, 1),
             'revenueByRegency' => $revenueByRegency,

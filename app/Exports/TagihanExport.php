@@ -38,51 +38,46 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
     {
         $db = DB::connection('mysql');
 
-        // leftJoin + distinct: wajib_pajak yang id_kabupaten_kota-nya tidak ada di
-        // dim_wilayah_penduduk tidak boleh terhapus dari export
-        $query = $db->table('dwh.fact_tagihan')
-            ->join('dwh.dim_wajib_pajak', 'dwh.fact_tagihan.wajib_pajak_key', '=', 'dwh.dim_wajib_pajak.wajib_pajak_key')
-            ->leftJoinSub(
-                $db->table('dwh.dim_wilayah_penduduk')->select('id_kabupaten_kota', 'nama_kabupaten_kota')->distinct(),
-                'wilayah',
-                'dwh.dim_wajib_pajak.id_kabupaten_kota',
-                '=',
-                'wilayah.id_kabupaten_kota'
-            )
+        // Base query dari fact_dispenda_tagihan dengan joins ke dimensi DWH Dispenda
+        // Mirip dengan DispendaController::dataTagihan()
+        $query = $db->table('dwh.fact_dispenda_tagihan as ft')
+            ->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dispenda_kategori_pajak as kp', 'ft.kategori_pajak_key', '=', 'kp.kategori_pajak_key')
             ->select(
-                'dwh.fact_tagihan.id_tagihan',
-                'dwh.dim_wajib_pajak.nama_lengkap as nama_wp',
-                'wilayah.nama_kabupaten_kota',
-                'dwh.fact_tagihan.nominal_tagihan',
-                'dwh.fact_tagihan.tanggal_jatuh_tempo',
-                'dwh.fact_tagihan.status_tagihan',
-                'dwh.fact_tagihan.tahun_pajak'
+                'ft.id_tagihan',
+                'wp.nama_lengkap as nama_wp',
+                'k.nama_kabupaten_kota',
+                'ft.nominal_tagihan',
+                'ft.tanggal_jatuh_tempo',
+                'ft.status_tagihan',
+                'ft.tahun_pajak'
             );
 
         if ($this->search) {
             $query->where(function ($q) {
-                $q->where('dwh.fact_tagihan.id_tagihan', 'like', "%{$this->search}%")
-                    ->orWhere('dwh.dim_wajib_pajak.nama_lengkap', 'like', "%{$this->search}%");
+                $q->where('ft.id_tagihan', 'like', "%{$this->search}%")
+                    ->orWhere('wp.nama_lengkap', 'like', "%{$this->search}%");
             });
         }
 
         if ($this->status && $this->status !== 'Semua') {
-            $query->where('dwh.fact_tagihan.status_tagihan', $this->status);
+            $query->where('ft.status_tagihan', $this->status);
         }
 
         if ($this->tahun) {
-            $query->where('dwh.fact_tagihan.tahun_pajak', $this->tahun);
+            $query->where('ft.tahun_pajak', $this->tahun);
         }
 
         if ($this->kabupaten && $this->kabupaten !== 'Semua') {
-            $query->where('dwh.dim_wajib_pajak.id_kabupaten_kota', $this->kabupaten);
+            $query->where('wp.id_kabupaten_kota', $this->kabupaten);
         }
 
         if ($this->kategoriPajak && $this->kategoriPajak !== 'Semua') {
-            $query->where('dwh.fact_tagihan.kategori_pajak_key', $this->kategoriPajak);
+            $query->where('ft.kategori_pajak_key', $this->kategoriPajak);
         }
 
-        return $query->orderBy('dwh.fact_tagihan.tanggal_jatuh_tempo', 'desc')->get();
+        return $query->orderBy('ft.tanggal_jatuh_tempo', 'desc')->get();
     }
 
     public function headings(): array
@@ -103,7 +98,7 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
         return [
             $row->id_tagihan,
             $row->nama_wp,
-            str_replace(['Kabupaten ', 'Kota '], '', $row->nama_kabupaten_kota ?? ''),
+            preg_replace('/^(Kabupaten|Kota)\s+/i', '', $row->nama_kabupaten_kota ?? ''),
             $row->nominal_tagihan,
             $row->tanggal_jatuh_tempo ? date('d/m/Y', strtotime($row->tanggal_jatuh_tempo)) : '',
             $row->status_tagihan,
@@ -127,6 +122,6 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
 
     public function title(): string
     {
-        return 'Data Tagihan '.$this->tahun;
+        return 'Data Tagihan ' . $this->tahun;
     }
 }

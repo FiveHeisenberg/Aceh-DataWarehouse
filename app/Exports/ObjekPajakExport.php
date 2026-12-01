@@ -35,43 +35,39 @@ class ObjekPajakExport implements FromCollection, WithHeadings, WithMapping, Wit
     {
         $db = DB::connection('mysql');
 
-        $query = $db->table('dwh.dim_objek_pajak')
-            ->join('dwh.dim_wajib_pajak', 'dwh.dim_objek_pajak.nik_wp', '=', 'dwh.dim_wajib_pajak.nik_wp')
-            ->join('dwh.dim_kategori_pajak', 'dwh.dim_objek_pajak.id_kategori', '=', 'dwh.dim_kategori_pajak.id_kategori')
-            ->leftJoinSub(
-                $db->table('dwh.dim_wilayah_penduduk')->select('id_kabupaten_kota', 'nama_kabupaten_kota')->distinct(),
-                'wilayah',
-                'dwh.dim_wajib_pajak.id_kabupaten_kota',
-                '=',
-                'wilayah.id_kabupaten_kota'
-            )
+        // Base query dari dim_dispenda_objek_pajak dengan joins ke dimensi DWH Dispenda
+        // Mirip dengan DispendaController::objekPajak()
+        $query = $db->table('dwh.dim_dispenda_objek_pajak as op')
+            ->join('dwh.dim_dispenda_wajib_pajak as wp', 'op.nik_wp', '=', 'wp.nik_wp')
+            ->join('dwh.dim_dispenda_kategori_pajak as kp', 'op.id_kategori', '=', 'kp.id_kategori')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
             ->select(
-                'dwh.dim_objek_pajak.id_objek',
-                'dwh.dim_kategori_pajak.nama_pajak',
-                'dwh.dim_wajib_pajak.nama_lengkap as pemilik',
-                'dwh.dim_wajib_pajak.alamat',
-                'wilayah.nama_kabupaten_kota',
-                'dwh.dim_objek_pajak.nomor_identitas_aset',
-                'dwh.dim_objek_pajak.nilai_aset'
+                'op.id_objek',
+                'kp.nama_pajak',
+                'wp.nama_lengkap as pemilik',
+                'wp.alamat',
+                'k.nama_kabupaten_kota',
+                'op.nomor_identitas_aset',
+                'op.nilai_aset'
             );
 
         if ($this->search) {
             $query->where(function ($q) {
-                $q->where('dwh.dim_objek_pajak.id_objek', 'like', "%{$this->search}%")
-                    ->orWhere('dwh.dim_wajib_pajak.nama_lengkap', 'like', "%{$this->search}%")
-                    ->orWhere('dwh.dim_objek_pajak.nomor_identitas_aset', 'like', "%{$this->search}%");
+                $q->where('op.id_objek', 'like', "%{$this->search}%")
+                    ->orWhere('wp.nama_lengkap', 'like', "%{$this->search}%")
+                    ->orWhere('op.nomor_identitas_aset', 'like', "%{$this->search}%");
             });
         }
 
         if ($this->kategori && $this->kategori !== 'Semua') {
-            $query->where('dwh.dim_objek_pajak.id_kategori', $this->kategori);
+            $query->where('op.id_kategori', $this->kategori);
         }
 
         if ($this->kabupaten && $this->kabupaten !== 'Semua') {
-            $query->where('dwh.dim_wajib_pajak.id_kabupaten_kota', $this->kabupaten);
+            $query->where('wp.id_kabupaten_kota', $this->kabupaten);
         }
 
-        return $query->orderBy('dwh.dim_objek_pajak.waktu_load', 'desc')->get();
+        return $query->orderBy('op.waktu_load', 'desc')->get();
     }
 
     public function headings(): array
@@ -95,7 +91,7 @@ class ObjekPajakExport implements FromCollection, WithHeadings, WithMapping, Wit
             $row->nama_pajak,
             $row->pemilik,
             $row->alamat,
-            str_replace(['Kabupaten ', 'Kota '], '', $row->nama_kabupaten_kota ?? ''),
+            preg_replace('/^(Kabupaten|Kota)\s+/i', '', $row->nama_kabupaten_kota ?? ''),
             $row->nomor_identitas_aset,
             $row->nilai_aset,
             'Aktif',

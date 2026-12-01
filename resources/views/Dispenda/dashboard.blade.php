@@ -63,9 +63,11 @@
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
                     <div class="kpi-card p-3 h-100">
-                        <p class="metric-label mb-0">Target Realisasi</p>
-                        <p class="metric-value mt-2 mb-0" style="font-size: 1.15rem; color: #6b7280;">Belum Tersedia</p>
-                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">data target belum diatur di DWH</p>
+                        <p class="metric-label mb-0">Total Ketetapan Pajak</p>
+                        <p class="metric-value mt-2 mb-0">{{ $rp($totalKetetapan) }}</p>
+                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">
+                            Efektivitas penagihan: {{ number_format((float) $efektivitasPenagihan, 1, ',', '.') }}%
+                        </p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
