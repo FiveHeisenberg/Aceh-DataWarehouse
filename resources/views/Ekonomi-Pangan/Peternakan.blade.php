@@ -125,6 +125,26 @@
         </div>
     </div>
 
+    <div class="sec-title">Tren Populasi Ternak Tahun ke Tahun</div>
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="dw-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h5 class="fw-bold mb-0">Perkembangan Populasi per Jenis Ternak</h5>
+                    <select id="selTrenJenisTernak" class="form-select form-select-sm w-auto">
+                        @foreach ($jenisTernakList as $j)
+                            <option value="{{ $j }}" @selected($loop->first)>{{ $j }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="text-muted small mb-2">
+                    Total populasi <span id="lblTrenJenis">ternak</span> per tahun di seluruh Aceh (ekor)
+                </div>
+                <div id="chartTrenPopulasi"></div>
+            </div>
+        </div>
+    </div>
+
     {{-- Produksi peternakan --}}
     <div class="sec-title">Produksi Peternakan</div>
     <div class="row g-3 mb-4">
@@ -159,6 +179,34 @@
                     <span class="chip"><i style="background:#3b82f6"></i>Susu</span>
                 </div>
                 <div id="chartKabupaten"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sec-title">Tren Produksi Peternakan Tahun ke Tahun</div>
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="dw-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h5 class="fw-bold mb-0">Perkembangan Produksi per Kombinasi Produk</h5>
+                    <div class="d-flex gap-2">
+                        <select id="selTrenKabupaten" class="form-select form-select-sm w-auto">
+                            <option value="">Semua Kabupaten/Kota</option>
+                            @foreach ($kabupatenList as $k)
+                                <option value="{{ $k }}">{{ $k }}</option>
+                            @endforeach
+                        </select>
+                        <select id="selTrenKombinasi" class="form-select form-select-sm w-auto">
+                            @foreach ($kombinasiList as $kmb)
+                                <option value="{{ $kmb }}" @selected($loop->first)>{{ $kmb }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="text-muted small mb-2">
+                    Total produksi <span id="lblTrenKombinasi">kombinasi produk</span> per tahun di <span id="lblTrenWilayah">seluruh Aceh</span> ({{ $satuanProduksi }})
+                </div>
+                <div id="chartTrenProduksi"></div>
             </div>
         </div>
     </div>
@@ -215,6 +263,38 @@
         const fmt0 = n => n.toLocaleString('id-ID');
         const fmt2 = n => n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+        const trenPopulasi = @json($trenPopulasi);
+        const tahunTren    = @json($tahunTren);
+        const warnaTernak  = @json($warnaTernak);
+        const selTren      = document.getElementById('selTrenJenisTernak');
+        const lblTren      = document.getElementById('lblTrenJenis');
+
+        const chartTren = new ApexCharts(document.querySelector('#chartTrenPopulasi'), {
+            chart: { type: 'line', height: 320, toolbar: { show: false } },
+            series: [{ name: 'Populasi', data: trenPopulasi[selTren.value] || [] }],
+            colors: [warnaTernak[selTren.value] || '#0f9d8a'],
+            stroke: { curve: 'smooth', width: 3 },
+            markers: { size: 4, hover: { size: 6 } },
+            xaxis: { categories: tahunTren },
+            yaxis: { labels: { formatter: v => fmt0(Math.round(v)) } },
+            grid: { borderColor: '#e5e7eb', strokeDashArray: 3 },
+            tooltip: { y: { formatter: v => fmt0(v) + ' ekor' } },
+            legend: { show: false },
+            noData: { text: 'Belum ada data populasi ternak' },
+        });
+        chartTren.render();
+
+        lblTren.textContent = selTren.value.toLowerCase();
+
+        selTren.addEventListener('change', () => {
+            const jenis = selTren.value;
+            lblTren.textContent = jenis.toLowerCase();
+            chartTren.updateOptions({
+                series: [{ name: jenis, data: trenPopulasi[jenis] || [] }],
+                colors: [warnaTernak[jenis] || '#0f9d8a'],
+            });
+        });
+
         // ---------- Donut komposisi populasi ternak ----------
         new ApexCharts(document.querySelector('#chartPopulasi'), {
             chart: { type: 'donut', height: 290 },
@@ -252,6 +332,58 @@
         const selProduk = document.getElementById('selProduk');
         const lblProduk = document.getElementById('lblProduk');
         const warnaProduk = { 'Daging': '#9f1853', 'Telur': '#f59e0b', 'Susu': '#3b82f6' };
+
+        const trenProduksi = @json($trenProduksi);
+        const selTrenKombinasi = document.getElementById('selTrenKombinasi');
+        const selTrenKabupaten = document.getElementById('selTrenKabupaten');
+        const lblTrenKombinasi = document.getElementById('lblTrenKombinasi');
+        const lblTrenWilayah   = document.getElementById('lblTrenWilayah');
+
+        function trenProduksiData() {
+            const kombinasi = selTrenKombinasi.value;
+            const wilayah = selTrenKabupaten.value;
+
+            return (trenProduksi[kombinasi] && trenProduksi[kombinasi][wilayah]) || [];
+        }
+
+        function warnaTrenProduksi() {
+            return warnaProduk[selTrenKombinasi.value.split(' ')[0]] || '#0f9d8a';
+        }
+
+        function updateLabelTrenProduksi() {
+            lblTrenKombinasi.textContent = selTrenKombinasi.value.toLowerCase();
+            lblTrenWilayah.textContent = selTrenKabupaten.value
+                ? selTrenKabupaten.value
+                : 'seluruh Aceh';
+        }
+
+        const chartTrenProduk = new ApexCharts(document.querySelector('#chartTrenProduksi'), {
+            chart: { type: 'line', height: 320, toolbar: { show: false } },
+            series: [{ name: 'Produksi', data: trenProduksiData() }],
+            colors: [warnaTrenProduksi()],
+            stroke: { curve: 'smooth', width: 3 },
+            markers: { size: 4, hover: { size: 6 } },
+            xaxis: { categories: tahunTren },
+            yaxis: { labels: { formatter: v => fmt0(Math.round(v)) } },
+            grid: { borderColor: '#e5e7eb', strokeDashArray: 3 },
+            tooltip: { y: { formatter: v => fmt2(v) + ' ' + satuanProduksi } },
+            legend: { show: false },
+            noData: { text: 'Belum ada data produksi peternakan' },
+        });
+        chartTrenProduk.render();
+
+        updateLabelTrenProduksi();
+
+        function refreshTrenProduk() {
+            updateLabelTrenProduksi();
+            chartTrenProduk.updateOptions({
+                series: [{ name: selTrenKombinasi.value, data: trenProduksiData() }],
+                colors: [warnaTrenProduksi()],
+            });
+        }
+
+        selTrenKombinasi.addEventListener('change', refreshTrenProduk);
+        selTrenKabupaten.addEventListener('change', refreshTrenProduk);
 
         function optProduk() {
             const produk = selProduk.value;

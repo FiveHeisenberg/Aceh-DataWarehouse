@@ -1,5 +1,9 @@
 @extends('layouts.app')
 
+@push('styles')
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+@endpush
+
 @section('content')
 
 <style>
@@ -21,7 +25,8 @@
     }
 
     /* Area scroll chart Perbandingan Harga */
-    .chart-banding-scroll {
+    .chart-banding-scroll,
+    .chart-rasio-scroll {
         max-height: 330px;
         overflow-y: auto;
         overflow-x: hidden;
@@ -30,18 +35,72 @@
         scrollbar-color: #c3c8d0 transparent;
     }
 
-    .chart-banding-scroll::-webkit-scrollbar {
+    .tabel-rasio-scroll {
+        max-height: 330px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #c3c8d0 transparent;
+    }
+
+    .chart-banding-scroll::-webkit-scrollbar,
+    .chart-rasio-scroll::-webkit-scrollbar,
+    .tabel-rasio-scroll::-webkit-scrollbar {
         width: 8px;
     }
 
-    .chart-banding-scroll::-webkit-scrollbar-track {
+    .chart-banding-scroll::-webkit-scrollbar-track,
+    .chart-rasio-scroll::-webkit-scrollbar-track,
+    .tabel-rasio-scroll::-webkit-scrollbar-track {
         background: transparent;
     }
 
-    .chart-banding-scroll::-webkit-scrollbar-thumb {
+    .chart-banding-scroll::-webkit-scrollbar-thumb,
+    .chart-rasio-scroll::-webkit-scrollbar-thumb,
+    .tabel-rasio-scroll::-webkit-scrollbar-thumb {
         background: #c3c8d0;
         border-radius: 8px;
     }
+
+    .rasio-kpi { border-left: 4px solid #0f9d8a; }
+    .rasio-kpi.defisit { border-left-color: #dc2626; }
+    .rasio-kpi .label { font-size: .72rem; color: #64748b; font-weight: 600; }
+    .rasio-kpi .value { font-size: 1.15rem; font-weight: 700; }
+
+    .status-badge {
+        display: inline-block;
+        padding: .15rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        font-weight: 700;
+    }
+    .status-surplus { background: #d1fae5; color: #065f46; }
+    .status-defisit { background: #fee2e2; color: #991b1b; }
+
+    .tabel-rasio th { font-size: .72rem; white-space: nowrap; }
+    .tabel-rasio td { font-size: .78rem; }
+
+    #petaRasio { height: 330px; background: #f8fafc; border-radius: .5rem; }
+
+    .rasio-map-legend {
+        background: rgba(255, 255, 255, .95);
+        border: 1px solid #e5e7eb;
+        border-radius: .5rem;
+        padding: .5rem .65rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+        font-size: .7rem;
+    }
+    .rasio-map-legend-title {
+        font-weight: 700;
+        font-size: .68rem;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: #64748b;
+        margin-bottom: .3rem;
+    }
+    .rasio-map-legend-item { display: flex; align-items: center; gap: .4rem; color: #334155; line-height: 1.6; }
+    .rasio-map-swatch { display: inline-block; width: .65rem; height: .65rem; border-radius: 2px; }
+    .rasio-map-tip { font-size: .75rem; }
+    .rasio-map-tip-inner { line-height: 1.5; }
 </style>
 
 <div class="container-fluid py-3">
@@ -136,6 +195,67 @@
             </div>
         </div>
     </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+        <div class="sec-title">Analisis Rasio Ketersediaan vs Kebutuhan</div>
+        <select id="selKomRasio" class="form-select w-auto">
+            @foreach ($komoditasStok as $k)
+                <option value="{{ $k }}" {{ $k === 'Beras' ? 'selected' : '' }}>{{ $k }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="row g-3 mb-3" id="kpiRasio"></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="dw-card p-3 h-100">
+                <h6 class="fw-bold mb-0">Peta Persebaran</h6>
+                <div class="text-muted small mb-2">Status ketersediaan per kab/kota, {{ $tahunAktif }}</div>
+                <div id="petaRasio" data-geojson="{{ asset('js/Penduduk/aceh-kabupaten.geojson') }}"></div>
+                <script type="application/json" id="data-peta-rasio">
+                    @json($rasioPangan)
+                </script>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="dw-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0">Surplus/Defisit per Kabupaten/Kota</h6>
+                    <span class="text-muted small" id="subRasio"></span>
+                </div>
+                <div class="text-muted small">Total produksi + stok − kebutuhan (ton), {{ $tahunAktif }}</div>
+                <div class="chart-rasio-scroll" id="scrollRasio">
+                    <div id="chartRasio"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="dw-card p-3 h-100">
+                <h6 class="fw-bold mb-0">Detail per Wilayah</h6>
+                <div class="text-muted small mb-3">Produksi, stok, kebutuhan, dan rasio ketersediaan</div>
+                <div class="tabel-rasio-scroll">
+                    <table class="table table-sm table-hover tabel-rasio mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Wilayah</th>
+                                <th class="text-end">Produksi</th>
+                                <th class="text-end">Stok</th>
+                                <th class="text-end">Kebutuhan</th>
+                                <th class="text-end">Surplus/Defisit</th>
+                                <th class="text-end">Rasio</th>
+                                <th class="text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyRasio"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div id="pageLoading" class="page-loading d-none" role="status" aria-live="polite">
@@ -156,6 +276,8 @@
         const perbandingan = @json($perbandingan);
         const bulanStok    = @json($bulanStok);
         const stok         = @json($stok);
+        const rasioPangan  = @json($rasioPangan);
+        const rasioRingkasan = @json($rasioRingkasan);
         const tahun        = {{ $tahunAktif }};
 
         const fmt0 = n => Number(n).toLocaleString('id-ID');
@@ -309,6 +431,128 @@
 
         $('selKomStok').addEventListener('change', () => { chartStok.updateOptions(optStok()); renderDistribusi(); });
         $('selKabStok').addEventListener('change', () => chartStok.updateOptions(optStok()));
+
+        const statusSurplus = nilai => nilai >= 0 ? 'Surplus' : 'Defisit';
+        const rasioTeks = nilai => nilai > 0 ? fmt2(nilai) : '-';
+        const singkatWilayah = wilayah => wilayah.replace('Kabupaten ', 'Kab. ');
+
+        function rasioRows() {
+            return Object.entries(rasioPangan[$('selKomRasio').value] || {})
+                .map(([wilayah, nilai]) => ({ wilayah, ...nilai }))
+                .sort((a, b) => b.surplus - a.surplus);
+        }
+
+        function renderKpiRasio() {
+            const ringkasan = rasioRingkasan[$('selKomRasio').value] || {};
+            const surplus = Number(ringkasan.surplus || 0);
+            const rasio = Number(ringkasan.rasio || 0);
+
+            const kartu = [
+                { label: 'Total produksi', value: fmt2(ringkasan.produksi || 0) + ' ton', defisit: false },
+                { label: 'Total stok', value: fmt2(ringkasan.stok || 0) + ' ton', defisit: false },
+                { label: 'Total kebutuhan', value: fmt2(ringkasan.kebutuhan || 0) + ' ton', defisit: false },
+                { label: 'Surplus/defisit bersih', value: (surplus >= 0 ? '+' : '-') + fmt2(Math.abs(surplus)) + ' ton', defisit: surplus < 0 },
+                { label: 'Rasio ketersediaan', value: rasioTeks(rasio), defisit: rasio < 1 },
+                { label: 'Wilayah surplus / defisit', value: (ringkasan.surplus_count || 0) + ' / ' + (ringkasan.defisit_count || 0), defisit: false }
+            ];
+
+            $('kpiRasio').innerHTML = kartu.map(k => `
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="dw-card rasio-kpi${k.defisit ? ' defisit' : ''} p-3 h-100">
+                        <div class="label">${k.label}</div>
+                        <div class="value">${k.value}</div>
+                    </div>
+                </div>`).join('');
+        }
+
+        function optRasio() {
+            const rows = rasioRows();
+
+            return {
+                chart: { type: 'bar', height: Math.max(320, rows.length * 30 + 50), toolbar: { show: false } },
+                series: [{
+                    name: 'Surplus/Defisit',
+                    data: rows.map(r => ({
+                        x: singkatWilayah(r.wilayah),
+                        y: r.surplus,
+                        fillColor: r.surplus >= 0 ? '#0f9d8a' : '#dc2626'
+                    }))
+                }],
+                noData: { text: `Data ketersediaan belum tersedia untuk tahun ${tahun}`, style: { fontSize: '12px', color: '#64748b' } },
+                plotOptions: {
+                    bar: {
+                        horizontal: true,
+                        barHeight: '70%',
+                        borderRadius: 3,
+                        dataLabels: { position: 'center' }
+                    }
+                },
+                dataLabels: {
+                    enabled: true,
+                    formatter: v => (v >= 0 ? '+' : '-') + fmt2(Math.abs(v)),
+                    textAnchor: 'middle',
+                    style: { fontSize: '10px', fontWeight: 600, colors: ['#0f172a'] },
+                    background: { enabled: false }
+                },
+                xaxis: {
+                    labels: { formatter: v => isNaN(Number(v)) ? v : fmt0(Math.round(v)) },
+                    title: { text: 'Surplus/defisit (ton)', style: { fontSize: '11px' } }
+                },
+                yaxis: { labels: { style: { fontSize: '11px', colors: '#475569' }, maxWidth: 150 } },
+                tooltip: {
+                    shared: false,
+                    intersect: true,
+                    custom: ({ dataPointIndex }) => {
+                        const r = rows[dataPointIndex];
+                        return `<div class="p-2" style="font-size:11px">
+                            <strong>${r.wilayah}</strong><br>
+                            Produksi: ${fmt2(r.produksi)} ton<br>
+                            Stok: ${fmt2(r.stok)} ton<br>
+                            Kebutuhan: ${fmt2(r.kebutuhan)} ton<br>
+                            <strong>Surplus/Defisit: ${fmt2(r.surplus)} ton</strong><br>
+                            Rasio: ${rasioTeks(r.rasio)}<br>
+                            Status: ${statusSurplus(r.surplus)}
+                        </div>`;
+                    }
+                },
+                grid: { strokeDashArray: 3 }
+            };
+        }
+
+        function renderTabelRasio() {
+            const rows = rasioRows();
+            $('subRasio').textContent = rows.length + ' kabupaten/kota';
+
+            $('tbodyRasio').innerHTML = rows.map(r => {
+                const surplus = r.surplus >= 0;
+                return `<tr>
+                    <td>${singkatWilayah(r.wilayah)}</td>
+                    <td class="text-end">${fmt2(r.produksi)}</td>
+                    <td class="text-end">${fmt2(r.stok)}</td>
+                    <td class="text-end">${fmt2(r.kebutuhan)}</td>
+                    <td class="text-end fw-semibold ${surplus ? 'text-success' : 'text-danger'}">${surplus ? '+' : '-'}${fmt2(Math.abs(r.surplus))}</td>
+                    <td class="text-end">${rasioTeks(r.rasio)}</td>
+                    <td class="text-center"><span class="status-badge ${surplus ? 'status-surplus' : 'status-defisit'}">${statusSurplus(r.surplus)}</span></td>
+                </tr>`;
+            }).join('');
+        }
+
+        const chartRasio = new ApexCharts($('chartRasio'), optRasio());
+        chartRasio.render();
+        renderKpiRasio();
+        renderTabelRasio();
+
+        $('selKomRasio').addEventListener('change', () => {
+            chartRasio.updateOptions(optRasio());
+            renderKpiRasio();
+            renderTabelRasio();
+            $('scrollRasio').scrollTop = 0;
+        });
     });
 </script>
 @endsection
+
+@push('scripts')
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ asset('js/Ekonomi-Pangan/pangan-map.js') }}"></script>
+@endpush
