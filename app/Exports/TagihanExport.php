@@ -122,6 +122,6 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
 
     public function title(): string
     {
-        return 'Data Tagihan ' . $this->tahun;
+        return 'Data Tagihan '.$this->tahun;
     }
 }

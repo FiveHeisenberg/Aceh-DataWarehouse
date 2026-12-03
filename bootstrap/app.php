@@ -9,7 +9,6 @@ return Application::configure(basePath: dirname(__DIR__))
         web: [
             __DIR__.'/../routes/web.php',
             __DIR__.'/../routes/penduduk/web.php',
-            __DIR__.'/../routes/pendapatan_daerah/web.php',
             __DIR__.'/../routes/Kesehatan/web.php',
             __DIR__.'/../routes/Ekonomi-Pangan/web.php',
 
@@ -21,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: [
             __DIR__.'/../routes/api.php',
             __DIR__.'/../routes/penduduk/api.php',
-            __DIR__.'/../routes/pendapatan_daerah/api.php',
+            __DIR__.'/../routes/dispenda/api.php',
 
             // ðŸ“Œ NANTI TAMBAHKAN MODUL LAIN DI SINI (API)
             // __DIR__.'/../routes/sosial/api.php',

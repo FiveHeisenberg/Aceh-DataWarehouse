@@ -467,12 +467,6 @@ class DispendaController extends Controller
         $totalPotensi = (clone $baseQuery)->sum('op.nilai_aset');
 
         $thisYear = (int) date('Y');
-        $lastYear = $thisYear - 1;
-
-        $countThisYear = (clone $baseQuery)->whereYear('op.tanggal_daftar', $thisYear)->count();
-        $countLastYear = (clone $baseQuery)->whereYear('op.tanggal_daftar', $lastYear)->count();
-
-        $pertumbuhan = null;
 
         // Chart komposisi potensi per kategori (clone $baseQuery untuk ikut filter aktif)
         $komposisiPotensi = (clone $baseQuery)
@@ -511,7 +505,7 @@ class DispendaController extends Controller
                 'totalObjek' => $totalObjek,
                 'totalPotensi' => (int) $totalPotensi,
                 'pertumbuhan' => null,
-                'objekTahunIni' => $countThisYear,
+                'objekTahunIni' => 0,
                 'tahunAcuan' => $thisYear,
             ],
             'chartData' => [

@@ -719,7 +719,7 @@ class PendudukApiController extends Controller
             ->values();
 
         $totalPenduduk = $rows->sum('jumlah_penduduk');
-        $totalLuas     = $rows->sum('luas_wilayah');
+        $totalLuas = $rows->sum('luas_wilayah');
 
         return [
             'rows' => $rows,

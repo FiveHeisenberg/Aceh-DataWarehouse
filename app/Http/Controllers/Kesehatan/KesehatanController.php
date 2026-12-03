@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Kesehatan;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class KesehatanController extends Controller
 {
-
     // UNTUK DIAGRAM REKAPULASI RS PER KELAS
     private const URUT_KELAS = ['KR01', 'KR02', 'KR03', 'KR04', 'KR05', 'KR06'];
 
@@ -45,9 +44,9 @@ class KesehatanController extends Controller
             ])
             ->values()
             ->all();
-        
-        $pemilik    = $this->rekap($db, 'nama_pemilik');
-        $jenis      = $this->rekap($db, 'nama_jenis_rs');
+
+        $pemilik = $this->rekap($db, 'nama_pemilik');
+        $jenis = $this->rekap($db, 'nama_jenis_rs');
 
         $daftarRs = $db->table('dwh.dim_kesehatan_rs as rs')
             ->leftJoin(
@@ -61,20 +60,20 @@ class KesehatanController extends Controller
                 'rs.rs_key', 'rs.id_rs', 'rs.nama_rs', 'rs.alamat', 'rs.telepon', 'rs.latitude', 'rs.longitude', 'rs.nama_kelas', 'rs.nama_jenis_rs', 'rs.nama_pemilik', 'w.nama_kabupaten_kota', 'w.nama_provinsi',
             ])
             ->map(fn ($r) => [
-                'id'        => (int) $r->rs_key,
-                'nama'      => $r->nama_rs,
-                'provinsi'  => $r->nama_provinsi,
-                'kota'      => $r->nama_kabupaten_kota,
-                'alamat'    => $r->alamat,
-                'telp'      => $r->telepon  ?: '-',
-                'pemilik'  => $r->nama_pemilik,
-                'kelas'    => $r->nama_kelas,
-                'jenis'    => $r->nama_jenis_rs,
-                'lat'      => $r->latitude === null ? null : (float) $r->latitude,
-                'lng'      => $r->longitude === null ? null : (float) $r->longitude,
+                'id' => (int) $r->rs_key,
+                'nama' => $r->nama_rs,
+                'provinsi' => $r->nama_provinsi,
+                'kota' => $r->nama_kabupaten_kota,
+                'alamat' => $r->alamat,
+                'telp' => $r->telepon ?: '-',
+                'pemilik' => $r->nama_pemilik,
+                'kelas' => $r->nama_kelas,
+                'jenis' => $r->nama_jenis_rs,
+                'lat' => $r->latitude === null ? null : (float) $r->latitude,
+                'lng' => $r->longitude === null ? null : (float) $r->longitude,
             ])
             ->all();
-        
+
         return view('Kesehatan.rumah-sakit', compact('totalRs', 'kelas', 'pemilik', 'jenis', 'daftarRs'));
     }
 
@@ -115,8 +114,8 @@ class KesehatanController extends Controller
                 'nama_kelas',
                 'nama_pemilik',
             ]);
-        
-        abort_if(!$dataRs, 404);
+
+        abort_if(! $dataRs, 404);
 
         $fasilitas = DB::connection('mysql')
             ->table('dwh.dim_kesehatan_fasilitas as f')
@@ -179,14 +178,14 @@ class KesehatanController extends Controller
             ->all();
 
         $rs = [
-            'id'           => $dataRs->rs_key,
-            'nama'         => $dataRs->nama_rs ?: '-',
-            'alamat'       => $dataRs->alamat ?: '-',
-            'telepon'      => $dataRs->telepon ?: '-',
-            'jenis'        => $dataRs->nama_jenis_rs ?: '-',
-            'kelas'        => $dataRs->nama_kelas ?: '-',
-            'kepemilikan'  => $dataRs->nama_pemilik ?: '-',
-            'foto'         => null,
+            'id' => $dataRs->rs_key,
+            'nama' => $dataRs->nama_rs ?: '-',
+            'alamat' => $dataRs->alamat ?: '-',
+            'telepon' => $dataRs->telepon ?: '-',
+            'jenis' => $dataRs->nama_jenis_rs ?: '-',
+            'kelas' => $dataRs->nama_kelas ?: '-',
+            'kepemilikan' => $dataRs->nama_pemilik ?: '-',
+            'foto' => null,
         ];
 
         $tabs = [
@@ -204,7 +203,7 @@ class KesehatanController extends Controller
             ],
         ];
 
-            return view('kesehatan.data-rs', compact('rs', 'tabs'));
+        return view('kesehatan.data-rs', compact('rs', 'tabs'));
     }
 
     public function penyakit(Request $request)
@@ -250,7 +249,7 @@ class KesehatanController extends Controller
                 'jumlah' => (int) $item->jumlah,
             ])
             ->all();
-        
+
         $kabupaten = (clone $base)
             ->leftJoin(
                 'dwh.dim_kesehatan_rs as rs',
@@ -273,7 +272,7 @@ class KesehatanController extends Controller
                 'jumlah' => (int) $item->jumlah,
             ])
             ->all();
-        
+
         $maxPenyakit = max(array_column($penyakit, 'jumlah') ?: [1]);
         $maxKabupaten = max(array_column($kabupaten, 'jumlah') ?: [1]);
 
@@ -297,7 +296,7 @@ class KesehatanController extends Controller
             ->groupBy('w.nama_kabupaten_kota')
             ->orderByDesc('jumlah')
             ->first();
-        
+
         $usia = (clone $base)
             ->selectRaw("
                     CASE
@@ -310,7 +309,7 @@ class KesehatanController extends Controller
                     END AS label,
                     SUM(fk.jumlah_kasus) AS jumlah
                 ")
-                ->groupByRaw("
+            ->groupByRaw("
                     CASE
                         WHEN fk.umur BETWEEN 0 AND 14 THEN '0 – 14 tahun'
                         WHEN fk.umur BETWEEN 15 AND 29 THEN '15 – 29 tahun'
@@ -325,7 +324,7 @@ class KesehatanController extends Controller
                 'label' => $item->label,
                 'jumlah' => (int) $item->jumlah,
                 'persen' => $totalKasus > 0
-                    ? number_format(($item->jumlah / $totalKasus) * 100, 1, ',', '.') . '%'
+                    ? number_format(($item->jumlah / $totalKasus) * 100, 1, ',', '.').'%'
                     : '0%',
                 'warna' => match ($item->label) {
                     '0 – 14 tahun' => '#3b82f6',
@@ -362,17 +361,17 @@ class KesehatanController extends Controller
             'laki' => [
                 'jumlah' => $laki,
                 'persen' => $totalGender > 0
-                    ? number_format(($laki / $totalGender) * 100, 1, ',', '.') . '%'
+                    ? number_format(($laki / $totalGender) * 100, 1, ',', '.').'%'
                     : '0%',
             ],
             'perempuan' => [
                 'jumlah' => $perempuan,
                 'persen' => $totalGender > 0
-                    ? number_format(($perempuan / $totalGender) * 100, 1, ',', '.') . '%'
+                    ? number_format(($perempuan / $totalGender) * 100, 1, ',', '.').'%'
                     : '0%',
             ],
         ];
-        
+
         $petaKasus = (clone $base)
             ->join(
                 'dwh.dim_kesehatan_rs as rs',
@@ -678,7 +677,7 @@ class KesehatanController extends Controller
         ));
     }
 
-    public function ketersediaanFasilitas(Request $request) 
+    public function ketersediaanFasilitas(Request $request)
     {
         $db = DB::connection('mysql');
 
@@ -731,9 +730,9 @@ class KesehatanController extends Controller
             ->where('dw.tahun', $tahunAktif)
             ->select(
                 'w.nama_kabupaten_kota as nama',
-                 'fk.jumlah_penduduk',
-                 'fk.jumlah_tempat_tidur_rs_aktual',
-                 'fk.jumlah_puskesmas_aktual'
+                'fk.jumlah_penduduk',
+                'fk.jumlah_tempat_tidur_rs_aktual',
+                'fk.jumlah_puskesmas_aktual'
             )
             ->get();
 
@@ -742,23 +741,23 @@ class KesehatanController extends Controller
             $ttAktual = (int) ($row->jumlah_tempat_tidur_rs_aktual ?? 0);
             $pkAktual = (int) ($row->jumlah_puskesmas_aktual ?? 0);
 
-            $ttTarget = (int) ceil($penduduk / $rasioTt); # <<=== RUMUS TARGET TEMPAT TIDUR
+            $ttTarget = (int) ceil($penduduk / $rasioTt); // <<=== RUMUS TARGET TEMPAT TIDUR
             $pkTarget = $rasioPk > 0 ? (int) ceil($penduduk / $rasioPk) : 0;
 
             $ttPct = $ttTarget > 0 ? min(1, $ttAktual / $ttTarget) : 1;
             $pkPct = $pkTarget > 0 ? min(1, $pkAktual / $pkTarget) : 1;
-            $skor  = round((($pkPct * 0.5) + ($ttPct * 0.5)) * 100, 1);
+            $skor = round((($pkPct * 0.5) + ($ttPct * 0.5)) * 100, 1);
 
             return [
-                'nama'      => $row->nama ?: '-',
-                'penduduk'  => $penduduk,
-                'skor'      => $skor,
-                'ttTarget'  => $ttTarget,
-                'ttAktual'  => $ttAktual,
-                'pkTarget'  => $pkTarget,
-                'pkAktual'  => $pkAktual,
-                'ttKurang'  => max(0, $ttTarget - $ttAktual),
-                'pkKurang'  => max(0, $pkTarget - $pkAktual),
+                'nama' => $row->nama ?: '-',
+                'penduduk' => $penduduk,
+                'skor' => $skor,
+                'ttTarget' => $ttTarget,
+                'ttAktual' => $ttAktual,
+                'pkTarget' => $pkTarget,
+                'pkAktual' => $pkAktual,
+                'ttKurang' => max(0, $ttTarget - $ttAktual),
+                'pkKurang' => max(0, $pkTarget - $pkAktual),
             ];
         })->all();
 
@@ -810,23 +809,23 @@ class KesehatanController extends Controller
             $k = $d['kategori'];
 
             $peringkat[] = [
-                'rank'      => $i + 1,
-                'nama'      => $d['nama'],
-                'skor'      => $d['skor'],
-                'skorTeks'  => number_format($d['skor'], 1, ',', '.'),
-                'tt'        => $d['ttAktual'],
-                'pk'        => $d['pkAktual'],
-                'kategori'  => $k['label'],
+                'rank' => $i + 1,
+                'nama' => $d['nama'],
+                'skor' => $d['skor'],
+                'skorTeks' => number_format($d['skor'], 1, ',', '.'),
+                'tt' => $d['ttAktual'],
+                'pk' => $d['pkAktual'],
+                'kategori' => $k['label'],
                 'warnaTeks' => $k['teks'],
-                'chip'      => $k['chip'],
-                'chipTeks'  => $k['chipTeks'],
+                'chip' => $k['chip'],
+                'chipTeks' => $k['chipTeks'],
             ];
         }
 
         $tertinggi = $urutSkor[0] ?? ['skor' => 0, 'nama' => '-'];
-        $terendah  = count($urutSkor) > 0 ? $urutSkor[count($urutSkor) - 1] : ['skor' => 0, 'nama' => '-'];
+        $terendah = count($urutSkor) > 0 ? $urutSkor[count($urutSkor) - 1] : ['skor' => 0, 'nama' => '-'];
 
-        $skorRata     = count($data) > 0
+        $skorRata = count($data) > 0
             ? round(array_sum(array_column($data, 'skor')) / count($data), 1)
             : 0.0;
         $kategoriRata = $cariKategori($skorRata);
@@ -836,14 +835,14 @@ class KesehatanController extends Controller
 
             return [
                 'kabupaten' => $d['nama'],
-                'skor'      => $d['skor'],
-                'skorTeks'  => number_format($d['skor'], 1, ',', '.'),
-                'kategori'  => $k['label'],
-                'warna'     => $k['teks'],
-                'ttAktual'  => $d['ttAktual'],
-                'ttTarget'  => $d['ttTarget'],
-                'pkAktual'  => $d['pkAktual'],
-                'pkTarget'  => $d['pkTarget'],
+                'skor' => $d['skor'],
+                'skorTeks' => number_format($d['skor'], 1, ',', '.'),
+                'kategori' => $k['label'],
+                'warna' => $k['teks'],
+                'ttAktual' => $d['ttAktual'],
+                'ttTarget' => $d['ttTarget'],
+                'pkAktual' => $d['pkAktual'],
+                'pkTarget' => $d['pkTarget'],
             ];
         }, $data);
 
@@ -868,7 +867,7 @@ class KesehatanController extends Controller
 
         // ---------- Kesenjangan ----------
         $urutPrioritas = ['Sangat Tinggi' => 0, 'Tinggi' => 1, 'Sedang' => 2, 'Rendah' => 3, 'Sangat Rendah' => 4];
-        $kesenjangan   = $data;
+        $kesenjangan = $data;
 
         usort($kesenjangan, function ($a, $b) use ($urutPrioritas) {
             return [$urutPrioritas[$a['prioritas']], -($a['ttKurang'] + $a['pkKurang']), $a['nama']]
@@ -932,51 +931,50 @@ class KesehatanController extends Controller
             ->groupBy('w.nama_kabupaten_kota')
             ->get();
 
-        $persen = fn (int $pembilang, int $penyebut): float
-            => $penyebut > 0 ? round(($pembilang / $penyebut) * 100, 1) : 0.0;
+        $persen = fn (int $pembilang, int $penyebut): float => $penyebut > 0 ? round(($pembilang / $penyebut) * 100, 1) : 0.0;
 
         $levelKesembuhan = fn (float $v) => $v >= 80 ? 'green' : ($v >= 60 ? 'amber' : 'red');
-        $levelCfr        = fn (float $v) => $v <= 2 ? 'green' : ($v <= 5 ? 'amber' : 'red');
-        $levelRujukan    = fn (float $v) => $v <= 10 ? 'green' : ($v <= 20 ? 'amber' : 'red');
+        $levelCfr = fn (float $v) => $v <= 2 ? 'green' : ($v <= 5 ? 'amber' : 'red');
+        $levelRujukan = fn (float $v) => $v <= 10 ? 'green' : ($v <= 20 ? 'amber' : 'red');
 
         $wilayah = $rows->map(function ($r) use ($persen, $levelKesembuhan, $levelCfr, $levelRujukan) {
-            $sembuh     = (int) $r->sembuh;
-            $dirujuk    = (int) $r->dirujuk;
-            $meninggal  = (int) $r->meninggal;
-            $perawatan  = (int) $r->perawatan;
-            $total      = (int) $r->total;
+            $sembuh = (int) $r->sembuh;
+            $dirujuk = (int) $r->dirujuk;
+            $meninggal = (int) $r->meninggal;
+            $perawatan = (int) $r->perawatan;
+            $total = (int) $r->total;
 
             // penyebut: status_akhir != 'Dalam Perawatan'
             $selesai = $total - $perawatan;
 
             $kesembuhan = $persen($sembuh, $selesai);
-            $cfr        = $persen($meninggal, $selesai);
-            $rujukan    = $persen($dirujuk, $selesai);
+            $cfr = $persen($meninggal, $selesai);
+            $rujukan = $persen($dirujuk, $selesai);
 
             return [
-                'nama'             => $r->nama ?: '-',
-                'sembuh'           => $sembuh,
-                'dirujuk'          => $dirujuk,
-                'meninggal'        => $meninggal,
-                'perawatan'        => $perawatan,
-                'total'            => $total,
-                'selesai'          => $selesai,
-                'kesembuhan'       => $kesembuhan,
-                'cfr'              => $cfr,
-                'rujukan_pct'      => $rujukan,
+                'nama' => $r->nama ?: '-',
+                'sembuh' => $sembuh,
+                'dirujuk' => $dirujuk,
+                'meninggal' => $meninggal,
+                'perawatan' => $perawatan,
+                'total' => $total,
+                'selesai' => $selesai,
+                'kesembuhan' => $kesembuhan,
+                'cfr' => $cfr,
+                'rujukan_pct' => $rujukan,
                 'level_kesembuhan' => $levelKesembuhan($kesembuhan),
-                'level_cfr'        => $levelCfr($cfr),
-                'level_rujukan'    => $levelRujukan($rujukan),
+                'level_cfr' => $levelCfr($cfr),
+                'level_rujukan' => $levelRujukan($rujukan),
             ];
         })->sortByDesc('total')->values()->all();
 
         // Agregat seluruh kab/kota (provinsi)
-        $totalSembuh    = array_sum(array_column($wilayah, 'sembuh'));
-        $totalDirujuk   = array_sum(array_column($wilayah, 'dirujuk'));
+        $totalSembuh = array_sum(array_column($wilayah, 'sembuh'));
+        $totalDirujuk = array_sum(array_column($wilayah, 'dirujuk'));
         $totalMeninggal = array_sum(array_column($wilayah, 'meninggal'));
         $totalPerawatan = array_sum(array_column($wilayah, 'perawatan'));
-        $totalKasus     = array_sum(array_column($wilayah, 'total'));
-        $totalSelesai   = $totalKasus - $totalPerawatan;
+        $totalKasus = array_sum(array_column($wilayah, 'total'));
+        $totalSelesai = $totalKasus - $totalPerawatan;
 
         $kpi = [
             ['label' => 'Tingkat Kesembuhan', 'nilai' => $persen($totalSembuh, $totalSelesai)],
@@ -991,5 +989,4 @@ class KesehatanController extends Controller
             'wilayah'
         ));
     }
-
 }

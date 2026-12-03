@@ -1,15 +1,15 @@
-﻿<?php
+<?php
 
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/dispenda/web.php';
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ManageUserController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\NewPasswordController;
 
 Route::view('/', 'login')->name('login');
 
