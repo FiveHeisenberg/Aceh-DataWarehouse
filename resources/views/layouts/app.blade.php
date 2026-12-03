@@ -95,7 +95,7 @@
     </style>
 </head>
 
-<body style="background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+<body data-route="{{ Route::currentRouteName() }}" style="background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
 
     <div class="d-flex flex-column" style="min-height: 100vh;">
 
@@ -112,9 +112,22 @@
                 </div>
             </div>
 
+            <!-- Back Button + Page Title -->
+            <div class="d-none align-items-center gap-2" id="backButtonGroup">
+                <a href="#" class="icon-btn" title="Kembali" 
+                style="color: #1a1a2e; font-size: 22px; width: 40px; height: 40px; 
+                        display: inline-flex; align-items: center; justify-content: center; 
+                        border-radius: 50%; transition: background 0.15s, color 0.15s;"
+                onmouseover="this.style.backgroundColor='#e8f5f0'; this.style.color='#0d9488';"
+                onmouseout="this.style.backgroundColor='transparent'; this.style.color='#1a1a2e';"
+                onclick="history.back(); return false;">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </div>
+
             <!-- Back + Top Nav -->
             <div class="d-flex align-items-center">
-                <a href="/" class="text-decoration-none me-4" style="color: #1a1a2e; font-weight: 600; font-size: 15px;">Home</a>
+                <a href="/index" class="text-decoration-none me-4" style="color: #1a1a2e; font-weight: 600; font-size: 15px;">Home</a>
                 <a href="#" class="text-decoration-none" style="color: #5a6577; font-weight: 500; font-size: 15px;">About</a>
             </div>
 
@@ -194,7 +207,8 @@
                     </a>
                     <div class="collapse ms-4 mt-1 {{ request()->routeIs('penduduk.*') ? 'show' : '' }}" id="submenuPenduduk" data-bs-parent="#sidebarMenu">
                         <a href="{{ route('penduduk.jumlah_penduduk') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.jumlah_penduduk') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Jumlah Penduduk</a>
-                        <a href="{{ route('penduduk.kartu_keluarga') }}" class="d-block text-decoration-none py-2 px-2 {{ request()->routeIs('penduduk.kartu_keluarga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kartu Keluarga</a>
+                        <a href="{{ route('penduduk.kartu_keluarga') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.kartu_keluarga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kartu Keluarga</a>
+                        <a href="{{ route('penduduk.kepadatan_penduduk') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.kepadatan_penduduk') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepadatan Penduduk</a>
                     </div>
                 </div>
 
@@ -214,6 +228,47 @@
                         <a href="{{ route('dispenda.dashboard') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.dashboard') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Pendapatan</a>
                         <a href="{{ route('dispenda.tagihan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.tagihan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data Tagihan</a>
                         <a href="{{ route('dispenda.objek-pajak') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.objek-pajak') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Objek Pajak</a>
+                    </div>
+                </div>
+
+                <!-- Kesehatan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuKesehatan" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('kesehatan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuKesehatan"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-heart-pulse me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Kesehatan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('kesehatan.*') ? 'show' : '' }}" id="submenuKesehatan" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('kesehatan.rumah-sakit') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.rumah-sakit') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rumah Sakit</a>
+                        <a href="{{ route('kesehatan.penyakit') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.penyakit') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Penyakit</a>
+                        <a href="{{ route('kesehatan.tenaga-medis') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.tenaga-medis') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Tenaga Medis</a>
+                        <a href="{{ route('kesehatan.ketersediaan-fasilitas') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.ketersediaan-fasilitas') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ketersediaan Fasilitas</a>
+                        <a href="{{ route('kesehatan.indikator-pelayanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.indikator-pelayanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Indikator Layanan</a>
+                    </div>
+                </div>
+
+                <!-- Ekonomi Pangan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuEkonomiPangan" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('ekonomi-pangan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuEkonomiPangan"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-basket2-fill me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Ekonomi Pangan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('ekonomi-pangan.*') ? 'show' : '' }}" id="submenuEkonomiPangan" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('ekonomi-pangan.pertanian') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.pertanian') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pertanian</a>
+                        <a href="{{ route('ekonomi-pangan.peternakan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.peternakan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Peternakan</a>
+                        <a href="{{ route('ekonomi-pangan.pangan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.pangan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pangan</a>
+                        <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
                     </div>
                 </div>
             </div>
@@ -270,16 +325,56 @@
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ asset('js/landing.js') }}"></script>
-    <script>
-        const toastLengkapiDiri = document.getElementById('notifLengkapiDiri');
 
+    <script>
+        // Toast notification
+        const toastLengkapiDiri = document.getElementById('notifLengkapiDiri');
         if (toastLengkapiDiri) {
             bootstrap.Toast.getOrCreateInstance(toastLengkapiDiri, {
                 delay: 2000,
                 autohide: true
             }).show();
         }
+
+        // Hapus penanda saat logout, supaya login berikutnya dianggap halaman pertama
+        document.getElementById('formLogout').addEventListener('submit', function () {
+            sessionStorage.removeItem('adwSudahNavigasi');
+        });
+
+        // Back Button Logic
+        document.addEventListener('DOMContentLoaded', function () {
+            const backButtonGroup = document.getElementById('backButtonGroup');
+            const pageTitle = document.getElementById('pageTitle');
+
+            const routeTitles = {
+                'penduduk.jumlah_penduduk': 'Jumlah Penduduk',
+                'penduduk.kartu_keluarga': 'Kartu Keluarga',
+                'dispenda.dashboard': 'Ringkasan Pendapatan',
+                'dispenda.tagihan': 'Data Tagihan',
+                'dispenda.objek-pajak': 'Objek Pajak',
+            };
+
+            // Nama route dari Laravel
+            const currentRoute = document.body.getAttribute('data-route') || '';
+
+            // Halaman pertama setelah login = penanda belum ada, atau datang dari halaman login
+            const sudahNavigasi = sessionStorage.getItem('adwSudahNavigasi') === '1';
+            const dariLogin = document.referrer && new URL(document.referrer).pathname.includes('/login');
+            const halamanPertama = !sudahNavigasi || dariLogin;
+
+            // Tandai: halaman berikutnya bukan halaman pertama lagi
+            sessionStorage.setItem('adwSudahNavigasi', '1');
+
+            const isIndexPage = window.location.pathname === '/';
+
+            if (!halamanPertama && !isIndexPage) {
+                backButtonGroup.classList.remove('d-none');
+                backButtonGroup.classList.add('d-flex');
+                pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
+            }
+        });
     </script>
+
     @stack('scripts')
 </body>
 

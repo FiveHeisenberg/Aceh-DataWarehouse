@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\Penduduk\PendudukApiController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Penduduk\PendudukApiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,6 +74,13 @@ Route::prefix('penduduk')->group(function () {
         ->name('penduduk.api.kartu-keluarga.detail');
 
     /**
+     * GET /api/penduduk/kartu-keluarga/anggota
+     * Analisis jumlah anggota per KK dan persebaran antar kabupaten/kota (?tahun=)
+     */
+    Route::get('/kartu-keluarga/anggota', [PendudukApiController::class, 'getKartuKeluargaAnggota'])
+        ->name('penduduk.api.kartu-keluarga.anggota');
+
+    /**
      * GET /api/penduduk/pyramid-umur
      * Data piramida penduduk: Kelompok umur (5-tahunan) x jenis kelamin (?tahun=)
      */
@@ -86,6 +93,13 @@ Route::prefix('penduduk')->group(function () {
      */
     Route::get('/status-perkawinan', [PendudukApiController::class, 'getStatusPerkawinan'])
         ->name('penduduk.api.status-perkawinan');
+
+    /**
+     * GET /api/penduduk/kepadatan-penduduk
+     * Kepadatan penduduk per kabupaten/kota (jiwa/km²) (?tahun=)
+     */
+    Route::get('/kepadatan-penduduk', [PendudukApiController::class, 'getKepadatanPenduduk'])
+        ->name('penduduk.api.kepadatan-penduduk');
 
     /**
      * GET /api/penduduk/komposisi-agama
