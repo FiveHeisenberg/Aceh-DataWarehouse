@@ -17,6 +17,9 @@ Route::middleware('auth')->prefix('Dispenda')->name('dispenda.')->group(function
     Route::get('/dashboard', [DispendaController::class, 'index'])
         ->name('dashboard');
 
+    Route::get('/tren', [DispendaController::class, 'trenPendapatan'])
+        ->name('tren');
+
     Route::get('/tagihan', [DispendaController::class, 'dataTagihan'])
         ->name('tagihan');
 

@@ -93,6 +93,7 @@
     // ------------------------------------------------------------ grafik tren
     const trenEl = document.getElementById("chart-tren");
     const trenSrc = document.getElementById("data-tren");
+    let trenChart = null;
 
     if (trenEl && trenSrc && typeof Chart !== "undefined") {
         const taxTrend = JSON.parse(trenSrc.textContent || "[]");
@@ -100,7 +101,7 @@
         // Cast eksplisit: PDO bisa mengirim string, Chart.js tidak meng-cast sendiri.
         const values = taxTrend.map((r) => Number(r.pajak) || 0);
 
-        new Chart(trenEl, {
+        trenChart = new Chart(trenEl, {
             type: "line",
             data: {
                 labels: labels,
@@ -148,6 +149,67 @@
                     },
                 },
             },
+        });
+    }
+
+    // ----------------------------------------- filter wilayah AJAX (tanpa reload)
+    const wilayahSelect = document.getElementById("filter-wilayah");
+    const tahunSelect = document.getElementById("filter-tahun");
+    const tanpaTanggalAlert = document.getElementById("tanpa-tanggal-alert");
+    const tanpaTanggalNominal = document.getElementById("tanpa-tanggal-nominal");
+
+    if (wilayahSelect && trenChart) {
+        let activeController = null;
+
+        wilayahSelect.addEventListener("change", async () => {
+            const baseUrl = wilayahSelect.dataset.trenUrl;
+            if (!baseUrl) return;
+
+            if (activeController) activeController.abort();
+            activeController = new AbortController();
+
+            const url = new URL(baseUrl, window.location.origin);
+            if (tahunSelect?.value) url.searchParams.set("tahun", tahunSelect.value);
+            url.searchParams.set("wilayah_id", wilayahSelect.value);
+
+            wilayahSelect.disabled = true;
+            if (trenEl) trenEl.style.opacity = "0.45";
+
+            try {
+                const res = await fetch(url.toString(), {
+                    signal: activeController.signal,
+                    headers: {
+                        "Accept": "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+
+                const data = await res.json();
+                const trend = Array.isArray(data.taxTrend) ? data.taxTrend : [];
+
+                trenChart.data.labels = trend.map((r) => r.month);
+                trenChart.data.datasets[0].data = trend.map((r) => Number(r.pajak) || 0);
+                trenChart.update();
+
+                const tanpaTanggal = Number(data.tanpaTanggalPendapatan) || 0;
+                if (tanpaTanggalAlert && tanpaTanggalNominal) {
+                    tanpaTanggalNominal.textContent = rupiah(tanpaTanggal);
+                    tanpaTanggalAlert.classList.toggle("d-none", tanpaTanggal <= 0);
+                }
+
+                const nextPageUrl = new URL(window.location.href);
+                if (tahunSelect?.value) nextPageUrl.searchParams.set("tahun", tahunSelect.value);
+                nextPageUrl.searchParams.set("wilayah_id", wilayahSelect.value);
+                window.history.replaceState({}, "", nextPageUrl.toString());
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    console.error("Gagal memuat tren wilayah:", err);
+                }
+            } finally {
+                wilayahSelect.disabled = false;
+                if (trenEl) trenEl.style.opacity = "1";
+            }
         });
     }
 
