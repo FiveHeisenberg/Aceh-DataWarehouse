@@ -158,11 +158,16 @@
                 <div id="map"></div>
                 <div class="map-legend">
                     <div class="map-legend-title">Kepadatan Penduduk (jiwa/km²)</div>
-                    <div class="map-legend-item"><span class="map-swatch" style="background:#86efac"></span> Sangat Rendah (&lt; 50)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#86efac"></span> Sangat Rendah (&lt; 0.5)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#fde047"></span> Rendah (0.5–1)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#fb923c"></span> Sedang (1–2.5)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#ef4444"></span> Tinggi (2.6–5)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#991b1b"></span> Sangat Tinggi (&gt; 5)</div>
+                    {{-- <div class="map-legend-item"><span class="map-swatch" style="background:#86efac"></span> Sangat Rendah (&lt; 50)</div>
                     <div class="map-legend-item"><span class="map-swatch" style="background:#fde047"></span> Rendah (50–100)</div>
                     <div class="map-legend-item"><span class="map-swatch" style="background:#fb923c"></span> Sedang (101–250)</div>
                     <div class="map-legend-item"><span class="map-swatch" style="background:#ef4444"></span> Tinggi (251–500)</div>
-                    <div class="map-legend-item"><span class="map-swatch" style="background:#991b1b"></span> Sangat Tinggi (&gt; 500)</div>
+                    <div class="map-legend-item"><span class="map-swatch" style="background:#991b1b"></span> Sangat Tinggi (&gt; 500)</div> --}}
                 </div>
             </div>
         </div>
@@ -379,10 +384,15 @@
             if (nilai === null || nilai === undefined || Number.isNaN(nilai)) {
                 return { label: 'Belum ada data', color: '#e2e8f0' };
             }
-            if (nilai > 500) return { label: 'Sangat Tinggi', color: '#991b1b' };
-            if (nilai > 250) return { label: 'Tinggi', color: '#ef4444' };
-            if (nilai > 100) return { label: 'Sedang', color: '#fb923c' };
-            if (nilai >= 50) return { label: 'Rendah', color: '#fde047' };
+            if (nilai > 5) return { label: 'Sangat Tinggi', color: '#991b1b' };
+            if (nilai > 2.5) return { label: 'Tinggi', color: '#ef4444' };
+            if (nilai > 1) return { label: 'Sedang', color: '#fb923c' };
+            if (nilai >= 0.5) return { label: 'Rendah', color: '#fde047' };
+
+            // if (nilai > 500) return { label: 'Sangat Tinggi', color: '#991b1b' };
+            // if (nilai > 250) return { label: 'Tinggi', color: '#ef4444' };
+            // if (nilai > 100) return { label: 'Sedang', color: '#fb923c' };
+            // if (nilai >= 50) return { label: 'Rendah', color: '#fde047' };
 
             return { label: 'Sangat Rendah', color: '#86efac' };
         };
