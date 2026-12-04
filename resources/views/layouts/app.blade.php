@@ -271,6 +271,26 @@
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
                     </div>
                 </div>
+
+                <!-- SDA & Lingkungan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuSda" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('sda-lingkungan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuSda"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-tree-fill me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">SDA &amp; Lingkungan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('sda-lingkungan.*') ? 'show' : '' }}" id="submenuSda" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('sda-lingkungan.kualitas-air-udara') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.kualitas-air-udara') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kualitas Air &amp; Udara</a>
+                        <a href="{{ route('sda-lingkungan.timbulan-sampah') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.timbulan-sampah') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Timbulan &amp; Sampah</a>
+                        <a href="{{ route('sda-lingkungan.izin-perusahaan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.izin-perusahaan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Izin &amp; Perusahaan</a>
+                        <a href="{{ route('sda-lingkungan.tutupan-lahan-rth') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.tutupan-lahan-rth') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Tutupan Lahan &amp; RTH</a>
+                    </div>
+                </div>
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->
