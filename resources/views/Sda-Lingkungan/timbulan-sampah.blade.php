@@ -72,7 +72,15 @@
                 <div class="sda-card p-3 h-100">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <h6 class="fw-bold mb-0">Sebaran Volume Timbulan per Kabupaten/Kota</h6>
-                        <span class="sda-note">{{ $tahun }}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="sda-note">{{ $tahun }}</span>
+                            @if (count($petaVolume))
+                                <button type="button" class="sda-expand-btn" data-map-expand="petaTimbulan"
+                                        title="Perbesar peta" aria-label="Perbesar peta">
+                                    <i class="bi bi-arrows-fullscreen"></i>
+                                </button>
+                            @endif
+                        </div>
                     </div>
                     <div class="text-muted small mb-2">Volume masuk fasilitas (ton) — warna makin gelap makin besar</div>
                     @if (count($petaVolume))

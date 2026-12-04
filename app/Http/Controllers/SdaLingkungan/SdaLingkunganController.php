@@ -67,6 +67,35 @@ class SdaLingkunganController extends Controller
             ELSE 70 END)";
     }
 
+    /** Skor turunan kualitas air untuk satu baris status mutu (0–100). */
+    private function waterScoreFromStatus(?string $status): float
+    {
+        $s = strtolower((string) $status);
+
+        return match (true) {
+            str_contains($s, 'memenuhi') => 90.0,
+            str_contains($s, 'ringan') => 70.0,
+            str_contains($s, 'sedang') => 50.0,
+            str_contains($s, 'berat') => 30.0,
+            default => 50.0,
+        };
+    }
+
+    /** Skor turunan kualitas udara untuk satu baris kategori ISPU (0–100). */
+    private function airScoreFromCategory(?string $kategori): float
+    {
+        $s = strtolower((string) $kategori);
+
+        return match (true) {
+            str_contains($s, 'berbahaya') => 20.0,
+            str_contains($s, 'sangat tidak sehat') => 35.0,
+            str_contains($s, 'tidak sehat') => 55.0,
+            str_contains($s, 'sedang') => 75.0,
+            str_contains($s, 'baik') => 90.0,
+            default => 70.0,
+        };
+    }
+
     // =====================================================================
     // 1. KUALITAS AIR & UDARA
     // =====================================================================
@@ -177,11 +206,39 @@ class SdaLingkunganController extends Controller
             ])->values()->all();
 
         // ---- Peta stasiun ----
-        $stasiun = $db->table('dwh.dim_sda_stasiun_pantau as s')
+        $stasiunRows = $db->table('dwh.dim_sda_stasiun_pantau as s')
             ->leftJoin('dwh.dim_sda_wilayah as w', 'w.id_desa', '=', 's.id_desa')
-            ->select('s.nama_stasiun', 's.jenis_stasiun', 's.koordinat_gps', 's.status_aktif', 'w.nama_kabupaten_kota')
-            ->get()
-            ->map(function ($s) {
+            ->select('s.stasiun_key', 's.id_stasiun', 's.nama_stasiun', 's.jenis_stasiun', 's.koordinat_gps', 's.status_aktif', 'w.nama_kabupaten_kota')
+            ->get();
+
+        $stasiunKeys = $stasiunRows->pluck('stasiun_key')->filter()->unique()->values()->all();
+
+        // Pengukuran terakhir per stasiun (dipakai di popup peta).
+        $latestAir = collect();
+        $latestUdara = collect();
+
+        if ($stasiunKeys) {
+            $latestAir = $db->table('dwh.fact_sda_kualitas_air as f')
+                ->join('dwh.dim_sda_waktu as w', 'f.waktu_key', '=', 'w.waktu_key')
+                ->whereIn('f.stasiun_key', $stasiunKeys)
+                ->orderByDesc('w.tanggal')
+                ->orderByDesc('f.waktu_key')
+                ->get(['f.stasiun_key', 'f.status_mutu', 'w.tanggal'])
+                ->unique('stasiun_key')
+                ->keyBy('stasiun_key');
+
+            $latestUdara = $db->table('dwh.fact_sda_kualitas_udara as f')
+                ->join('dwh.dim_sda_waktu as w', 'f.waktu_key', '=', 'w.waktu_key')
+                ->whereIn('f.stasiun_key', $stasiunKeys)
+                ->orderByDesc('w.tanggal')
+                ->orderByDesc('f.waktu_key')
+                ->get(['f.stasiun_key', 'f.kategori_ispu', 'w.tanggal'])
+                ->unique('stasiun_key')
+                ->keyBy('stasiun_key');
+        }
+
+        $stasiun = $stasiunRows
+            ->map(function ($s) use ($latestAir, $latestUdara) {
                 $parts = preg_split('/[\s,;]+/', trim((string) $s->koordinat_gps));
                 $a = isset($parts[0]) ? (float) $parts[0] : null;
                 $b = isset($parts[1]) ? (float) $parts[1] : null;
@@ -197,13 +254,28 @@ class SdaLingkunganController extends Controller
                 $jenis = str_contains(strtolower((string) $s->jenis_stasiun), 'udara') ? 'Udara' : 'Air';
                 $aktif = str_contains(strtolower((string) $s->status_aktif), 'non') ? false : true;
 
+                $air = $latestAir[$s->stasiun_key] ?? null;
+                $udara = $latestUdara[$s->stasiun_key] ?? null;
+
                 return [
+                    'key' => $s->stasiun_key,
+                    'id' => $s->id_stasiun,
                     'nama' => $s->nama_stasiun ?: '-',
                     'jenis' => $jenis,
                     'lat' => $lat,
                     'lng' => $lng,
                     'kabupaten' => $s->nama_kabupaten_kota ?: '-',
                     'aktif' => $aktif,
+                    'air' => $air ? [
+                        'status' => $air->status_mutu ?: '-',
+                        'skor' => round($this->waterScoreFromStatus($air->status_mutu), 1),
+                        'tanggal' => $air->tanggal,
+                    ] : null,
+                    'udara' => $udara ? [
+                        'status' => $udara->kategori_ispu ?: '-',
+                        'skor' => round($this->airScoreFromCategory($udara->kategori_ispu), 1),
+                        'tanggal' => $udara->tanggal,
+                    ] : null,
                 ];
             })
             ->filter(fn ($s) => $s['lat'] !== null && $s['lng'] !== null)
@@ -214,9 +286,14 @@ class SdaLingkunganController extends Controller
             ->unique()
             ->count();
 
+        // Total kabupaten/kota di dimensi (23), untuk menjelaskan cakupan stasiun.
+        $kabupatenTotal = (int) $db->table('dwh.dim_sda_wilayah')
+            ->distinct()
+            ->count('nama_kabupaten_kota');
+
         return view('Sda-Lingkungan.kualitas-air-udara', compact(
             'tahunList', 'tahun', 'ika', 'iku', 'totalStasiun', 'stasiunAir', 'stasiunUdara',
-            'perKabupaten', 'tren', 'statusMutu', 'stasiun', 'kabupatenCount'
+            'perKabupaten', 'tren', 'statusMutu', 'stasiun', 'kabupatenCount', 'kabupatenTotal'
         ));
     }
 

@@ -70,7 +70,7 @@
     }
 
     #petaSda,
-    #petaTimbulan { height: 320px; border-radius: .5rem; background: #f8fafc; z-index: 1; }
+    #petaTimbulan { height: 400px; border-radius: .5rem; background: #f8fafc; z-index: 1; }
 
     .sda-map-legend {
         background: rgba(255, 255, 255, .95);
@@ -98,6 +98,68 @@
         margin-right: .35rem;
     }
 
+    /* Marker pin peta stasiun (bentuk tear-drop seperti referensi) */
+    .sda-pin-marker {
+        background: none;
+        border: none;
+    }
+    .sda-pin-marker svg {
+        display: block;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+    }
+
+    /* Tombol perbesar peta */
+    .sda-expand-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #fff;
+        color: #475569;
+        font-size: 14px;
+        line-height: 1;
+        transition: background .15s, color .15s;
+    }
+    .sda-expand-btn:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+
+    /* Mode peta diperbesar (fullscreen di dalam halaman) */
+    .sda-card.sda-card-expanded {
+        position: fixed;
+        inset: 14px;
+        z-index: 1310;
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, .45);
+    }
+    .sda-card.sda-card-expanded #petaSda,
+    .sda-card.sda-card-expanded #petaTimbulan {
+        flex: 1 1 auto;
+        height: auto !important;
+        min-height: 0;
+    }
+    .sda-map-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, .55);
+        z-index: 1300;
+    }
+    body.sda-map-lock {
+        overflow: hidden;
+    }
+    @media (max-width: 575.98px) {
+        .sda-card.sda-card-expanded { inset: 6px; }
+    }
+
     .sda-empty {
         border: 1px dashed #cbd5e1;
         border-radius: 10px;
@@ -109,4 +171,33 @@
     }
 
     .sda-note { font-size: .72rem; color: #94a3b8; }
+
+    /* Filter cepat marker peta stasiun */
+    .sda-map-filters {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+    }
+    .sda-filter-btn {
+        border: 0;
+        background: transparent;
+        color: #64748b;
+        font-size: .72rem;
+        font-weight: 600;
+        line-height: 1;
+        padding: 6px 10px;
+        border-radius: 6px;
+        transition: background .15s, color .15s, box-shadow .15s;
+        white-space: nowrap;
+    }
+    .sda-filter-btn:hover { color: #0f172a; }
+    .sda-filter-btn.is-active {
+        background: #ffffff;
+        color: #0e7c6b;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+    }
 </style>

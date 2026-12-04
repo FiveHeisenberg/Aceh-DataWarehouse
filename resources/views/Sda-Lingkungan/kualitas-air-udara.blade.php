@@ -72,9 +72,26 @@
                 <div class="sda-card p-3 h-100">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <h6 class="fw-bold mb-0">Sebaran Stasiun Pantau</h6>
-                        <span class="sda-note">{{ $kabupatenCount }} kabupaten/kota</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="sda-note" title="Jumlah kabupaten/kota yang memiliki stasiun pantau">{{ $kabupatenCount }} dari {{ $kabupatenTotal }} kabupaten/kota</span>
+                            @if (count($stasiun))
+                                <button type="button" class="sda-expand-btn" data-map-expand="petaSda"
+                                        title="Perbesar peta" aria-label="Perbesar peta">
+                                    <i class="bi bi-arrows-fullscreen"></i>
+                                </button>
+                            @endif
+                        </div>
                     </div>
-                    <div class="text-muted small mb-2">Titik stasiun air &amp; udara beserta kabupaten/kota-nya</div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div class="text-muted small mb-0">Titik stasiun air &amp; udara beserta kabupaten/kota-nya</div>
+                        @if (count($stasiun))
+                            <div class="sda-map-filters" data-station-filters>
+                                <button type="button" class="sda-filter-btn is-active" data-station-filter="all">Semua</button>
+                                <button type="button" class="sda-filter-btn" data-station-filter="Air">Stasiun Air</button>
+                                <button type="button" class="sda-filter-btn" data-station-filter="Udara">Stasiun Udara</button>
+                            </div>
+                        @endif
+                    </div>
                     @if (count($stasiun))
                         <div id="petaSda" data-geojson="{{ asset('js/Penduduk/aceh-kabupaten.geojson') }}"></div>
                     @else
@@ -113,8 +130,8 @@
             </div>
             <div class="col-lg-5">
                 <div class="sda-card p-3 h-100">
-                    <h6 class="fw-bold mb-0">Status Mutu Lokasi Pantau</h6>
-                    <div class="text-muted small mb-2">{{ $tahun }} &middot; jumlah lokasi per status</div>
+                    <h6 class="fw-bold mb-0">Status Mutu Sampel Air</h6>
+                    <div class="text-muted small mb-2">{{ $tahun }} &middot; jumlah sampel air per status</div>
                     @if (count($statusMutu))
                         <div id="chartStatusMutu" class="sda-chart"></div>
                     @else
@@ -159,7 +176,7 @@
                         { name: 'IKA', data: tren.ika },
                         { name: 'IKU', data: tren.iku },
                     ],
-                    chart: { ...base.chart, type: 'line', height: 300 },
+                    chart: { ...base.chart, type: 'line', height: 380 },
                     colors: ['#0e7c6b', '#2f6fed'],
                     stroke: { curve: 'smooth', width: 2.5 },
                     markers: { size: 4 },
