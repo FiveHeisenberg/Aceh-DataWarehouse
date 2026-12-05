@@ -387,10 +387,10 @@
 
             const isIndexPage = window.location.pathname === '/';
 
-            if (!halamanPertama && !isIndexPage) {
+            if (!halamanPertama && !isIndexPage && backButtonGroup) {
                 backButtonGroup.classList.remove('d-none');
                 backButtonGroup.classList.add('d-flex');
-                pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
+                if (pageTitle) pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
             }
         });
     </script>

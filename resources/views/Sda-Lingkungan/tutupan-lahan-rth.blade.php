@@ -26,16 +26,17 @@
         <p class="sda-note mb-3">
             Luas tutupan lahan dari poligon citra satelit tahun {{ $tahun }}.
             Rasio RTH dihitung terhadap total luas tutupan pada data, status evaluasi memakai ambang 30%.
+            Luas lahan pertanian diambil dari modul Ekonomi Pangan (Sawah, Ladang/Tegalan, Kebun) untuk memberi konteks lintas modul.
         </p>
 
-        {{-- KPI --}}
+        {{-- KPI (3 cards: Tutupan SDA, Rasio RTH vs target, Poligon tervalidasi) --}}
         <div class="row g-3 mb-3">
             <div class="col-md-4">
                 <div class="sda-kpi d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="kpi-label">Total Luas Tutupan</div>
+                        <div class="kpi-label">Tutupan Lahan SDA</div>
                         <div class="kpi-value">{{ number_format($totalLuas, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Ha</span></div>
-                        <div class="kpi-sub">Seluruh poligon, {{ $tahun }}</div>
+                        <div class="kpi-sub">{{ $poligonCount }} poligon &middot; {{ $kabupatenCount }} kab/kota</div>
                     </div>
                     <span class="kpi-icon" style="background:#e6f5f1;color:#0e7c6b;"><i class="bi bi-map"></i></span>
                 </div>
@@ -43,21 +44,21 @@
             <div class="col-md-4">
                 <div class="sda-kpi d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="kpi-label">Rasio RTH</div>
+                        <div class="kpi-label">Rasio RTH vs Target 30%</div>
                         <div class="kpi-value">{{ number_format($rasioRth, 1, ',', '.') }}<span class="fs-6 fw-semibold text-muted">%</span></div>
-                        <div class="kpi-sub">{{ number_format($rthLuas, 1, ',', '.') }} Ha ruang terbuka hijau</div>
+                        <div class="kpi-sub">{{ number_format($rthLuas, 1, ',', '.') }} Ha RTH dari {{ number_format($totalLuas, 1, ',', '.') }} Ha</div>
                     </div>
-                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-tree"></i></span>
+                    <span class="kpi-icon" style="background:#fdf1e3;color:#c2761a;"><i class="bi bi-percent"></i></span>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="sda-kpi d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="kpi-label">Jumlah Poligon</div>
-                        <div class="kpi-value">{{ number_format($poligonCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poligon</span></div>
-                        <div class="kpi-sub">{{ $kabupatenCount }} kabupaten/kota tercakup</div>
+                        <div class="kpi-label">Poligon Tervalidasi</div>
+                        <div class="kpi-value">{{ number_format($poligonCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">poligon</span></div>
+                        <div class="kpi-sub">Poligon citra &middot; {{ $kabupatenCount }} kab/kota</div>
                     </div>
-                    <span class="kpi-icon" style="background:#fdf1e3;color:#c2761a;"><i class="bi bi-bounding-box"></i></span>
+                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-check2-circle"></i></span>
                 </div>
             </div>
         </div>
@@ -79,13 +80,14 @@
             <div class="col-lg-6">
                 <div class="sda-card p-3 h-100">
                     <h6 class="fw-bold mb-0">Proporsi Jenis Tutupan Lahan</h6>
-                    <div class="text-muted small mb-2">{{ $tahun }} &middot; proporsi luas per jenis</div>
+                    <div class="text-muted small mb-2">{{ $tahun }} &middot; proporsi luas per jenis &middot; klik irisan untuk detail poligon</div>
                     @if (count($proporsi))
                         <div id="chartProporsiLahan" class="sda-chart"></div>
                     @else
                         <div class="sda-empty">Belum ada proporsi tutupan lahan untuk tahun {{ $tahun }}.</div>
                     @endif
                     <script type="application/json" id="data-proporsi-lahan">@json($proporsi)</script>
+                    <script type="application/json" id="data-detail-proporsi">@json($detailProporsi)</script>
                 </div>
             </div>
         </div>
@@ -125,7 +127,7 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($evaluasi as $row)
-                                        @php($optimal = $row['status'] === 'Optimal')
+                                        <?php $optimal = $row['status'] === 'Optimal'; ?>
                                         <tr>
                                             <td class="fw-semibold">{{ $row['id_poligon'] }}</td>
                                             <td>{{ $row['wilayah'] }}</td>
@@ -147,6 +149,52 @@
                 </div>
             </div>
         </div>
+
+        {{-- Rekap per wilayah (with Sawah/Perkebunan columns) --}}
+        @php
+            $fmt1 = fn ($n) => number_format((float) $n, 1, ',', '.');
+            $fmtInt = fn ($n) => number_format((float) $n, 0, ',', '.');
+        @endphp
+        <div class="sec-title">Luas Tutupan Lahan, RTH &amp; Lahan Pangan Per Wilayah</div>
+        <div class="prod-panel mb-4">
+            <div class="table-responsive">
+                <table class="table tbl-prod">
+                    <thead>
+                        <tr>
+                            <th>Wilayah</th>
+                            <th class="num">Tutupan SDA</th>
+                            <th class="num">RTH Kota</th>
+                            <th class="num">Rasio RTH</th>
+                            <th class="num">Sawah</th>
+                            <th class="num">Perkebunan</th>
+                            <th class="num">Total Pangan</th>
+                            <th class="num">Total Gabungan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($rekapGabungan as $r)
+                            <tr>
+                                <td>{{ $r['wilayah'] }}</td>
+                                <td class="num">{{ $fmt1($r['sda_tutupan_ha']) }} ha</td>
+                                <td class="num">{{ $fmt1($r['sda_rth_ha']) }} ha</td>
+                                <td class="num">{{ $fmt1($r['rasio_rth_persen']) }}%</td>
+                                <td class="num">{{ $fmt1($r['pangan_sawah_ha'] ?? 0) }} ha</td>
+                                <td class="num">{{ $fmt1($r['pangan_kebun_ha'] ?? 0) }} ha</td>
+                                <td class="num">{{ $fmt1($r['pangan_ha']) }} ha</td>
+                                <td class="num fw-semibold">{{ $fmt1($r['total_ha']) }} ha</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="8" class="text-center text-muted">Belum ada data tutupan lahan/lahan pangan untuk tahun {{ $tahun }}.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {{-- Shared drill-down modal (self-contained, no Bootstrap dependency) --}}
+        @include('Sda-Lingkungan.partials.drill-modal')
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
@@ -194,16 +242,45 @@
             const propEl = $('chartProporsiLahan');
             if (propEl) {
                 const rows = JSON.parse($('data-proporsi-lahan').textContent);
-                new ApexCharts(propEl, {
+                const detail = JSON.parse($('data-detail-proporsi').textContent);
+
+                function showProporsiDetail(row) {
+                    const items = detail[row.label] || [];
+                    window.SdaDrill.open({
+                        title: 'Detail Poligon Tutupan Lahan',
+                        badge: { text: row.label, color: row.warna },
+                        emptyText: 'Tidak ada poligon untuk jenis tutupan ini.',
+                        columns: [
+                            { label: 'Kabupaten/Kota', key: 'wilayah' },
+                            { label: 'Luas Area (Ha)', key: 'luas', render: function (v) {
+                                return { text: v === null || v === undefined ? '-' : num(v) + ' Ha' };
+                            } },
+                            { label: 'Sumber Citra Satelit', key: 'sumber' },
+                            { label: 'Status Validasi', key: 'status_validasi', render: function (v) {
+                                return { html: window.SdaDrill.statusBadge(v || '-') };
+                            } },
+                        ],
+                        rows: items,
+                    });
+                }
+
+                const chartProporsi = new ApexCharts(propEl, {
                     ...base,
                     series: rows.map((r) => r.jumlah),
                     labels: rows.map((r) => r.label),
-                    chart: { ...base.chart, type: 'donut', height: 300 },
+                    chart: { ...base.chart, type: 'donut', height: 300, events: {
+                        dataPointSelection: function (e, ctx, cfg) {
+                            const r = rows[cfg && cfg.dataPointIndex];
+                            if (r) showProporsiDetail(r);
+                        },
+                    } },
                     colors: rows.map((r) => r.warna),
-                    legend: { position: 'bottom', fontSize: '12px' },
+                    legend: { position: 'bottom', fontSize: '12px', onItemClick: { toggleDataSeries: false } },
                     plotOptions: { pie: { donut: { size: '62%' } } },
                     tooltip: { theme: 'light', y: { formatter: (v) => num(v) + ' Ha' } },
-                }).render();
+                });
+                chartProporsi.render();
+                window.SdaDrill.bindChart(propEl, rows, showProporsiDetail);
             }
 
             const sumberEl = $('chartSumberCitra');
@@ -212,7 +289,7 @@
                 new ApexCharts(sumberEl, {
                     ...base,
                     series: [{ name: 'Poligon', data: rows.map((r) => r.jumlah) }],
-                    chart: { ...base.chart, type: 'bar', height: 300 },
+                    chart: { ...base.chart, type: 'bar', height: 300, horizontal: true },
                     colors: ['#0e7c6b'],
                     plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '55%' } },
                     xaxis: { categories: rows.map((r) => r.label) },

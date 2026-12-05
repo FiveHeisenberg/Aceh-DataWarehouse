@@ -1,30 +1,30 @@
-(function () {
-    'use strict';
+﻿(function () {
+    "use strict";
 
-    // Peta yang sudah dibuat, dipakai fitur perbesar (invalidateSize + refit).
     const registry = {};
 
-    const fmt1 = (value) => Number(value).toLocaleString('id-ID', {
+    const fmt1 = (value) => Number(value).toLocaleString("id-ID", {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
     });
 
-    const escapeHtml = (value) => String(value == null ? '' : value)
-        .replace(/[&<>"']/g, (ch) => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    const escapeHtml = (value) => String(value == null ? "" : value)
+        .replace(/[&<>"'"']/g, (ch) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
         }[ch]));
 
-    const norm = (value) => String(value || '')
-        .replace(/^Kabupaten\s+/i, '')
-        .replace(/^Kota\s+/i, '')
+    const norm = (value) => String(value || "")
+        .replace(/^Kabupaten\s+/i, "")
+        .replace(/^Kota\s+/i, "")
+        .replace(/^Kab\.\s+/i, "")
         .trim()
         .toLowerCase()
-        .replace(/^bireun$/, 'bireuen');
+        .replace(/^bireun$/, "bireuen");
 
     function loadGeojson(url) {
         return fetch(url)
             .then((response) => {
-                if (!response.ok) throw new Error('Gagal memuat GeoJSON');
+                if (!response.ok) throw new Error("Gagal memuat GeoJSON");
                 return response.json();
             });
     }
@@ -32,29 +32,23 @@
     function baseMap(el) {
         const map = L.map(el, {
             scrollWheelZoom: false,
-            // Zoom integer: zoom pecahan membuat Leaflet memuat tile dari level
-            // berbeda dan memunculkan "seam" persegi di basemap.
             zoomSnap: 1,
         }).setView([4.7, 96.8], 8);
 
-        // Basemap sama dengan peta modul Dispenda/Pendapatan Daerah.
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap',
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap",
             maxZoom: 20,
         }).addTo(map);
 
         return map;
     }
 
-    // ------------------------------------------------------------------
-    // Indeks daratan: cek titik di dalam poligon + snap ke centroid kabupaten.
-    // ------------------------------------------------------------------
     function buildLandIndex(geojson) {
         const toLatLng = (ring) => ring.map(([lng, lat]) => [lat, lng]);
 
         const features = (geojson.features || []).map((feature) => {
             const geom = feature.geometry || {};
-            const polygons = geom.type === 'MultiPolygon' ? geom.coordinates : [geom.coordinates];
+            const polygons = geom.type === "MultiPolygon" ? geom.coordinates : [geom.coordinates];
 
             return {
                 nama: norm(feature.properties && feature.properties.nama),
@@ -82,7 +76,7 @@
             if (!rings.length || !pointInRing(point, rings[0])) return false;
 
             for (let i = 1; i < rings.length; i++) {
-                if (pointInRing(point, rings[i])) return false; // lubang
+                if (pointInRing(point, rings[i])) return false;
             }
 
             return true;
@@ -128,7 +122,6 @@
             return [cy / (6 * area), cx / (6 * area)];
         };
 
-        // Cari titik yang dijamin berada di dalam daratan poligon.
         const landPoint = (rings) => {
             const center = centroid(rings);
             if (center && pointInPolygon(center, rings)) return center;
@@ -184,93 +177,64 @@
             return landPoint(largest);
         };
 
-        return { contains, snap };
+        return { contains, snap, features };
     }
 
-    // ------------------------------------------------------------------
-    // 1. Peta sebaran stasiun pantau (circle marker + filter)
-    // ------------------------------------------------------------------
     function initStasiun() {
-        const mapEl = document.getElementById('petaSda');
-        const dataEl = document.getElementById('data-stasiun');
+        const mapEl = document.getElementById("petaSda");
+        const dataEl = document.getElementById("data-stasiun");
         const geojsonUrl = mapEl ? mapEl.dataset.geojson : null;
-        if (!mapEl || !dataEl || !geojsonUrl) return;
+        if (!mapEl || !geojsonUrl) return;
 
-        const rows = JSON.parse(dataEl.textContent || '[]');
-        if (!rows.length) return;
+        const rows = dataEl ? JSON.parse(dataEl.textContent || "[]") : [];
+        const ikaEl = document.getElementById("data-peta-ika");
+        const ikuEl = document.getElementById("data-peta-iku");
+        const ikaValues = new Map(Object.entries(ikaEl ? JSON.parse(ikaEl.textContent || "{}") : {}).map(([k, v]) => [norm(k), Number(v) || 0]));
+        const ikuValues = new Map(Object.entries(ikuEl ? JSON.parse(ikuEl.textContent || "{}") : {}).map(([k, v]) => [norm(k), Number(v) || 0]));
+        const hasChoropleth = ikaValues.size > 0 || ikuValues.size > 0;
+
+        if (!rows.length && !hasChoropleth) return;
 
         const map = baseMap(mapEl);
         registry.petaSda = { map, bounds: null };
 
         const styleUrls = {
-            Air: { fill: '#0EA5E9', label: 'Stasiun Air' },
-            Udara: { fill: '#F59E0B', label: 'Stasiun Udara' },
+            Air: { fill: "#0EA5E9", label: "Stasiun Air" },
+            Udara: { fill: "#F59E0B", label: "Stasiun Udara" },
         };
 
         const markersByJenis = { Air: [], Udara: [] };
-        let activeFilter = 'all';
+        const choropleth = { ika: null, iku: null };
+        let activeFilter = "all";
+        let activeMode = "stasiun";
+        let boundaryLayer = null;
 
-        const applyFilter = () => {
-            Object.keys(markersByJenis).forEach((jenis) => {
-                markersByJenis[jenis].forEach((marker) => {
-                    const visible = activeFilter === 'all' || activeFilter === jenis;
-
-                    if (visible && !map.hasLayer(marker)) marker.addTo(map);
-                    if (!visible && map.hasLayer(marker)) map.removeLayer(marker);
-                });
-            });
+        const scoreBuckets = [
+            { min: 80, color: "#0e7c6b", label: "Baik (\u226580)" },
+            { min: 60, color: "#7dbe8d", label: "Sedang (60\u201379)" },
+            { min: 40, color: "#f0a54a", label: "Rendah (40\u201359)" },
+            { min: 0.0001, color: "#c0503b", label: "Perlu perhatian (<40)" },
+        ];
+        const emptyColor = "#e2e8f0";
+        const scoreColor = (value) => {
+            const v = Number(value);
+            if (!isFinite(v) || v <= 0) return emptyColor;
+            for (const bucket of scoreBuckets) {
+                if (v >= bucket.min) return bucket.color;
+            }
+            return emptyColor;
         };
 
-        // Tombol filter cepat di header kartu peta.
-        const filterWrap = document.querySelector('[data-station-filters]');
-        if (filterWrap) {
-            filterWrap.querySelectorAll('[data-station-filter]').forEach((button) => {
-                button.addEventListener('click', () => {
-                    filterWrap.querySelectorAll('[data-station-filter]').forEach((btn) => {
-                        btn.classList.toggle('is-active', btn === button);
-                    });
-
-                    activeFilter = button.dataset.stationFilter || 'all';
-                    applyFilter();
-                });
-            });
-        }
-
-        const popupHtml = (row, snapped) => {
-            const lines = [
-                `<strong>${escapeHtml(row.nama)}</strong>`,
-                `${escapeHtml(row.jenis)} &middot; ${escapeHtml(row.kabupaten)}`,
-                `Status: ${row.aktif ? 'Aktif' : 'Tidak aktif'}`,
-            ];
-
-            if (row.air) {
-                lines.push(
-                    `<span style="color:#0e7c6b;font-weight:600">Mutu air: ${escapeHtml(row.air.status)}</span>` +
-                    ` &middot; IKA ${fmt1(row.air.skor)}`
-                );
-                lines.push(`<span style="color:#64748b">Pengukuran: ${escapeHtml(row.air.tanggal || '-')}</span>`);
-            }
-
-            if (row.udara) {
-                lines.push(
-                    `<span style="color:#b45309;font-weight:600">ISPU: ${escapeHtml(row.udara.status)}</span>` +
-                    ` &middot; IKU ${fmt1(row.udara.skor)}`
-                );
-                lines.push(`<span style="color:#64748b">Pengukuran: ${escapeHtml(row.udara.tanggal || '-')}</span>`);
-            }
-
-            if (!row.air && !row.udara) {
-                lines.push('<span style="color:#94a3b8">Belum ada data pengukuran</span>');
-            }
-
-            if (snapped) {
-                lines.push('<em style="color:#94a3b8;font-size:11px">Posisi disesuaikan ke daratan</em>');
-            }
-
-            return lines.join('<br>');
+        const subtitleEl = document.getElementById("petaSdaSubtitle");
+        const subtitles = {
+            stasiun: "Titik stasiun air & udara beserta kabupaten/kota-nya",
+            ika: "Choropleth skor IKA per kabupaten/kota (makin gelap makin baik)",
+            iku: "Choropleth skor IKU per kabupaten/kota (makin gelap makin baik)",
+        };
+        const setSubtitle = (mode) => {
+            if (subtitleEl && subtitles[mode]) subtitleEl.textContent = subtitles[mode];
         };
 
-        // Pin tear-drop dengan lubang di tengah (bentuk mengikuti referensi mark).
         const pinSvg = (color, w = 20, h = 28) => `
             <svg width="${w}" height="${h}" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path fill-rule="evenodd" clip-rule="evenodd"
@@ -278,39 +242,154 @@
                     fill="${color}"/>
             </svg>`;
 
+        const popupHtml = (row, snapped) => {
+            const lines = [
+                `<strong>${escapeHtml(row.nama)}</strong>`,
+                `${escapeHtml(row.jenis)} &middot; ${escapeHtml(row.kabupaten)}`,
+                `Status: ${row.aktif ? "Aktif" : "Tidak aktif"}`,
+            ];
+
+            const isUdara = row.jenis === "Udara";
+
+            if (isUdara) {
+                if (row.udara) {
+                    lines.push(
+                        `<span style="color:#b45309;font-weight:600">ISPU: ${escapeHtml(row.udara.status)}</span>` +
+                        ` &middot; IKU ${fmt1(row.udara.skor)}`
+                    );
+                    lines.push(`<span style="color:#64748b">Pengukuran udara: ${escapeHtml(row.udara.tanggal || "-")}</span>`);
+                } else {
+                    lines.push('<span style="color:#94a3b8">Belum ada data pengukuran udara</span>');
+                }
+            } else {
+                if (row.air) {
+                    lines.push(
+                        `<span style="color:#0e7c6b;font-weight:600">Mutu air: ${escapeHtml(row.air.status)}</span>` +
+                        ` &middot; IKA ${fmt1(row.air.skor)}`
+                    );
+                    lines.push(`<span style="color:#64748b">Pengukuran air: ${escapeHtml(row.air.tanggal || "-")}</span>`);
+                } else {
+                    lines.push('<span style="color:#94a3b8">Belum ada data pengukuran air</span>');
+                }
+            }
+
+            if (snapped) {
+                lines.push('<em style="color:#94a3b8;font-size:11px">Posisi disesuaikan ke daratan</em>');
+            }
+
+            return lines.join("<br>");
+        };
+
         const addMarker = (row, point, snapped) => {
-            const jenis = row.jenis === 'Udara' ? 'Udara' : 'Air';
+            const jenis = row.jenis === "Udara" ? "Udara" : "Air";
 
             const marker = L.marker(point, {
                 icon: L.divIcon({
-                    className: 'sda-pin-marker',
+                    className: "sda-pin-marker",
                     html: pinSvg(styleUrls[jenis].fill),
                     iconSize: [20, 28],
                     iconAnchor: [10, 28],
                     popupAnchor: [0, -25],
                 }),
                 riseOnHover: true,
-                title: row.nama || '',
+                title: row.nama || "",
             });
 
+            marker._jenis = jenis;
             marker.bindPopup(popupHtml(row, snapped));
-            marker.addTo(map);
             markersByJenis[jenis].push(marker);
         };
 
+        const syncMarkers = () => {
+            Object.keys(markersByJenis).forEach((jenis) => {
+                markersByJenis[jenis].forEach((marker) => {
+                    const show = activeMode === "stasiun" && (activeFilter === "all" || activeFilter === jenis);
+
+                    if (show && !map.hasLayer(marker)) marker.addTo(map);
+                    if (!show && map.hasLayer(marker)) map.removeLayer(marker);
+                });
+            });
+        };
+
         const addLegend = () => {
-            const legend = L.control({ position: 'bottomright' });
+            const legend = L.control({ position: "bottomright" });
             legend.onAdd = function () {
-                const div = L.DomUtil.create('div', 'sda-map-legend');
+                const div = L.DomUtil.create("div", "sda-map-legend");
+                div.id = "sdaMapLegend";
+                return div;
+            };
+            legend.addTo(map);
+        };
+
+        const updateLegend = () => {
+            const div = document.getElementById("sdaMapLegend");
+            if (!div) return;
+
+            if (activeMode === "stasiun") {
                 div.innerHTML = `
                     <div class="sda-map-legend-title">Jenis stasiun</div>
                     <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Air.fill, 11, 15)} ${styleUrls.Air.label}</div>
                     <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Udara.fill, 11, 15)} ${styleUrls.Udara.label}</div>
                 `;
-                return div;
-            };
-            legend.addTo(map);
+            } else {
+                div.innerHTML = `
+                    <div class="sda-map-legend-title">${activeMode === "ika" ? "Skor IKA" : "Skor IKU"}</div>
+                    ${scoreBuckets.map((b) => `<div><span class="sda-map-legend-swatch" style="background:${b.color}"></span>${b.label}</div>`).join("")}
+                    <div><span class="sda-map-legend-swatch" style="background:${emptyColor}"></span>Tanpa data</div>
+                `;
+            }
         };
+
+        const filterWrap = document.querySelector("[data-station-filters]");
+
+        const applyMode = (mode) => {
+            activeMode = mode;
+
+            ["ika", "iku"].forEach((key) => {
+                if (choropleth[key] && map.hasLayer(choropleth[key])) map.removeLayer(choropleth[key]);
+            });
+
+            if (mode === "stasiun") {
+                syncMarkers();
+            } else {
+                syncMarkers();
+                if (choropleth[mode]) choropleth[mode].addTo(map);
+            }
+
+            if (filterWrap) {
+                filterWrap.style.display = mode === "stasiun" ? "flex" : "none";
+            }
+
+            updateLegend();
+            setSubtitle(mode);
+        };
+
+        const modeWrap = document.querySelector("[data-map-mode]");
+        if (modeWrap) {
+            modeWrap.querySelectorAll("[data-map-mode]").forEach((button) => {
+                button.addEventListener("click", () => {
+                    const mode = button.dataset.mapMode || "stasiun";
+                    if (mode === activeMode) return;
+                    modeWrap.querySelectorAll("[data-map-mode]").forEach((btn) => {
+                        btn.classList.toggle("is-active", btn === button);
+                    });
+                    applyMode(mode);
+                });
+            });
+        }
+
+        if (filterWrap) {
+            filterWrap.querySelectorAll("[data-station-filter]").forEach((button) => {
+                button.addEventListener("click", () => {
+                    filterWrap.querySelectorAll("[data-station-filter]").forEach((btn) => {
+                        btn.classList.toggle("is-active", btn === button);
+                    });
+
+                    activeFilter = button.dataset.stationFilter || "all";
+                    syncMarkers();
+                });
+            });
+        }
 
         const drawRows = (land) => {
             rows.forEach((row) => {
@@ -324,33 +403,64 @@
                 addMarker(row, point, !inside);
             });
 
-            applyFilter();
+            syncMarkers();
         };
+
+        const buildChoropleth = (geojson, values, label) => L.geoJSON(geojson, {
+            style: (feature) => ({
+                color: "rgba(255, 255, 255, .9)",
+                weight: 1.2,
+                fillColor: scoreColor(values.get(norm(feature.properties && feature.properties.nama))),
+                fillOpacity: 0.82,
+            }),
+            onEachFeature: (feature, layer) => {
+                const nama = (feature.properties && feature.properties.nama) || "-";
+                const raw = values.get(norm(nama));
+                const v = raw === undefined || raw === null ? null : Number(raw);
+                const txt = v === null || !isFinite(v) ? "Tanpa data" : fmt1(v) + " poin";
+
+                layer.bindTooltip(`<strong>${escapeHtml(nama)}</strong><br>${label}: ${txt}`, { sticky: true });
+                layer.on({
+                    mouseover: (event) => {
+                        event.target.setStyle({ weight: 2.5, color: "#0f172a", fillOpacity: 0.95 });
+                        event.target.bringToFront();
+                    },
+                    mouseout: (event) => {
+                        event.target.setStyle({ weight: 1.2, color: "rgba(255, 255, 255, .9)", fillOpacity: 0.82 });
+                    },
+                });
+            },
+        });
 
         loadGeojson(geojsonUrl)
             .then((geojson) => {
-                // Batas wilayah di bawah marker: fill hijau muda + garis jelas.
-                const boundary = L.geoJSON(geojson, {
+                boundaryLayer = L.geoJSON(geojson, {
                     style: () => ({
-                        color: '#0f9d8a',
+                        color: "#0f9d8a",
                         weight: 1.2,
                         opacity: 0.85,
-                        fillColor: '#86efac',
+                        fillColor: "#86efac",
                         fillOpacity: 0.18,
                     }),
                     interactive: false,
                 }).addTo(map);
 
+                if (hasChoropleth) {
+                    choropleth.ika = buildChoropleth(geojson, ikaValues, "IKA");
+                    choropleth.iku = buildChoropleth(geojson, ikuValues, "IKU");
+                }
+
                 drawRows(buildLandIndex(geojson));
 
-                const bounds = boundary.getBounds();
+                const bounds = boundaryLayer.getBounds();
                 map.fitBounds(bounds, { padding: [12, 12] });
                 registry.petaSda.bounds = bounds;
 
                 addLegend();
+                applyMode(activeMode);
             })
             .catch((error) => {
-                console.error('Peta stasiun gagal memuat batas wilayah:', error);
+                console.error("Peta kualitas gagal memuat batas wilayah:", error);
 
                 drawRows(null);
 
@@ -362,28 +472,26 @@
                 }
 
                 addLegend();
+                applyMode(activeMode);
             });
     }
 
-    // ------------------------------------------------------------------
-    // 2. Peta choropleth volume timbulan per kabupaten/kota
-    // ------------------------------------------------------------------
     function initTimbulan() {
-        const mapEl = document.getElementById('petaTimbulan');
-        const dataEl = document.getElementById('data-peta-volume');
+        const mapEl = document.getElementById("petaTimbulan");
+        const dataEl = document.getElementById("data-peta-volume");
         const geojsonUrl = mapEl ? mapEl.dataset.geojson : null;
         if (!mapEl || !dataEl || !geojsonUrl) return;
 
-        const raw = JSON.parse(dataEl.textContent || '{}');
+        const raw = JSON.parse(dataEl.textContent || "{}");
         const values = new Map(Object.entries(raw).map(([nama, nilai]) => [norm(nama), Number(nilai) || 0]));
         const maxValue = Math.max(0, ...values.values());
 
         const buckets = [
-            { min: 0.66, color: '#0e6b63', label: 'Tinggi' },
-            { min: 0.33, color: '#4c9e91', label: 'Sedang' },
-            { min: 0.000001, color: '#a8d5cd', label: 'Rendah' },
+            { min: 0.66, color: "#0e6b63", label: "Tinggi" },
+            { min: 0.33, color: "#4c9e91", label: "Sedang" },
+            { min: 0.000001, color: "#a8d5cd", label: "Rendah" },
         ];
-        const emptyColor = '#e2e8f0';
+        const emptyColor = "#e2e8f0";
 
         const colorFor = (value) => {
             if (!value || value <= 0 || maxValue <= 0) return emptyColor;
@@ -394,7 +502,7 @@
             return emptyColor;
         };
 
-        const fmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+        const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
         const map = baseMap(mapEl);
         registry.petaTimbulan = { map, bounds: null };
@@ -403,13 +511,13 @@
             .then((geojson) => {
                 const layer = L.geoJSON(geojson, {
                     style: (feature) => ({
-                        color: 'rgba(255, 255, 255, .9)',
+                        color: "rgba(255, 255, 255, .9)",
                         weight: 1.2,
                         fillColor: colorFor(values.get(norm(feature.properties.nama))),
                         fillOpacity: 0.78,
                     }),
                     onEachFeature: (feature, lyr) => {
-                        const nama = feature.properties.nama || '-';
+                        const nama = feature.properties.nama || "-";
                         const value = values.get(norm(nama)) || 0;
 
                         lyr.bindTooltip(
@@ -419,7 +527,7 @@
 
                         lyr.on({
                             mouseover: (event) => {
-                                event.target.setStyle({ weight: 3, color: '#0f172a', fillOpacity: 0.95 });
+                                event.target.setStyle({ weight: 3, color: "#0f172a", fillOpacity: 0.95 });
                                 event.target.bringToFront();
                             },
                             mouseout: (event) => {
@@ -432,12 +540,12 @@
                 map.fitBounds(layer.getBounds(), { padding: [10, 10] });
                 registry.petaTimbulan.bounds = layer.getBounds();
 
-                const legend = L.control({ position: 'bottomright' });
+                const legend = L.control({ position: "bottomright" });
                 legend.onAdd = function () {
-                    const div = L.DomUtil.create('div', 'sda-map-legend');
+                    const div = L.DomUtil.create("div", "sda-map-legend");
                     div.innerHTML = `
                         <div class="sda-map-legend-title">Volume timbulan</div>
-                        ${buckets.map((b) => `<div><span class="sda-map-legend-swatch" style="background:${b.color}"></span>${b.label}</div>`).join('')}
+                        ${buckets.map((b) => `<div><span class="sda-map-legend-swatch" style="background:${b.color}"></span>${b.label}</div>`).join("")}
                         <div><span class="sda-map-legend-swatch" style="background:${emptyColor}"></span>Tanpa data</div>
                         <div class="mt-1 text-muted">Maks: ${fmt.format(maxValue)} ton</div>
                     `;
@@ -445,14 +553,146 @@
                 };
                 legend.addTo(map);
             })
-            .catch((error) => console.error('Peta timbulan gagal dimuat:', error));
+            .catch((error) => console.error("Peta timbulan gagal dimuat:", error));
     }
 
-    // ------------------------------------------------------------------
-    // 3. Tombol perbesar peta (fullscreen di dalam halaman)
-    // ------------------------------------------------------------------
+    function initPerusahaan() {
+        const mapEl = document.getElementById("petaPerusahaan");
+        const dataEl = document.getElementById("data-peta-perusahaan");
+        const geojsonUrl = mapEl ? mapEl.dataset.geojson : null;
+        if (!mapEl || !dataEl || !geojsonUrl) return;
+
+        const raw = JSON.parse(dataEl.textContent || "{}");
+        const values = new Map(Object.entries(raw).map(([k, v]) => [norm(k), v || {}]));
+
+        const map = baseMap(mapEl);
+        registry.petaPerusahaan = { map, bounds: null };
+
+        const filterSelect = document.getElementById("filterJenisUsaha");
+        let activeJenis = "semua";
+
+        if (filterSelect) {
+            filterSelect.addEventListener("change", () => {
+                activeJenis = filterSelect.value;
+                renderMarkers();
+            });
+        }
+
+        let markersLayer = L.layerGroup().addTo(map);
+        let landIndex = null;
+
+        function renderMarkers() {
+            if (!landIndex) return;
+            markersLayer.clearLayers();
+
+            values.forEach((item, namaNorm) => {
+                const feature = landIndex.features.find((f) => f.nama === namaNorm);
+                if (!feature) return;
+
+                const centroid = feature.polygons.length > 0
+                    ? feature.polygons[0].reduce((acc, ring) => {
+                        const c = centroidPoly(ring);
+                        return c ? [acc[0] + c[0], acc[1] + c[1]] : acc;
+                      }, [0, 0])
+                    : null;
+                if (!centroid) return;
+
+                const count = Number(item.perusahaan) || 0;
+                const items = item.items || [];
+                if (count === 0 || items.length === 0) return;
+
+                const filtered = activeJenis === "semua"
+                    ? items
+                    : items.filter((c) => c.bidang === activeJenis);
+                if (filtered.length === 0) return;
+
+                const radius = 0.015;
+                filtered.forEach((company, idx) => {
+                    const angle = (2 * Math.PI * idx) / filtered.length;
+                    const lat = centroid[0] + radius * Math.cos(angle);
+                    const lng = centroid[1] + radius * Math.sin(angle);
+
+                    const statusColor = company.expired ? "#c0503b" : "#0e7c6b";
+                    const statusLabel = company.expired ? "Kadaluarsa" : "Aktif";
+
+                    const marker = L.circleMarker([lat, lng], {
+                        radius: 7,
+                        fillColor: statusColor,
+                        color: "#fff",
+                        weight: 1.5,
+                        opacity: 1,
+                        fillOpacity: 0.9,
+                    });
+
+                    marker.bindTooltip(`
+                        <strong>${escapeHtml(company.nama)}</strong><br>
+                        Bidang: ${escapeHtml(company.bidang)}<br>
+                        Kabupaten: ${escapeHtml(company.kabupaten)}<br>
+                        Status: <span style="color:${statusColor};font-weight:600">${statusLabel}</span>
+                    `, { sticky: true, direction: "top" });
+
+                    markersLayer.addLayer(marker);
+                });
+            });
+        }
+
+        function centroidPoly(ring) {
+            let area = 0, cx = 0, cy = 0;
+            for (let i = 0; i < ring.length; i++) {
+                const [y0, x0] = ring[i];
+                const [y1, x1] = ring[(i + 1) % ring.length];
+                const cross = x0 * y1 - x1 * y0;
+                area += cross;
+                cx += (x0 + x1) * cross;
+                cy += (y0 + y1) * cross;
+            }
+            area *= 0.5;
+            if (Math.abs(area) < 1e-12) return null;
+            return [cy / (6 * area), cx / (6 * area)];
+        }
+
+        loadGeojson(geojsonUrl)
+            .then((geojson) => {
+                landIndex = buildLandIndex(geojson);
+
+                const bidangSet = new Set();
+                values.forEach((item) => {
+                    (item.items || []).forEach((c) => bidangSet.add(c.bidang));
+                });
+                if (filterSelect) {
+                    const opts = ["semua", ...Array.from(bidangSet).sort()];
+                    filterSelect.innerHTML = opts.map((b) =>
+                        `<option value="${escapeHtml(b)}">${escapeHtml(b === "semua" ? "Semua Jenis Usaha" : b)}</option>`
+                    ).join("");
+                }
+
+                renderMarkers();
+
+                const bounds = L.geoJSON(geojson).getBounds();
+                map.fitBounds(bounds, { padding: [20, 20] });
+                registry.petaPerusahaan.bounds = bounds;
+
+                const legend = L.control({ position: "bottomright" });
+                legend.onAdd = function () {
+                    const div = L.DomUtil.create("div", "sda-map-legend");
+                    div.innerHTML = `
+                        <div class="sda-map-legend-title">Perusahaan</div>
+                        <div style="display:flex;align-items:center;gap:.4rem;">
+                            <span style="width:10px;height:10px;border-radius:50%;background:#0e7c6b;display:inline-block;margin-right:.4rem"></span> Aktif
+                        </div>
+                        <div style="display:flex;align-items:center;gap:.4rem;">
+                            <span style="width:10px;height:10px;border-radius:50%;background:#c0503b;display:inline-block;margin-right:.4rem"></span> Kadaluarsa
+                        </div>
+                    `;
+                    return div;
+                };
+                legend.addTo(map);
+            })
+            .catch((error) => console.error("Peta perusahaan gagal dimuat:", error));
+    }
+
     function initExpanders() {
-        const buttons = document.querySelectorAll('[data-map-expand]');
+        const buttons = document.querySelectorAll("[data-map-expand]");
         if (!buttons.length) return;
 
         let backdrop = null;
@@ -462,11 +702,11 @@
             if (!active) return;
 
             const { card, btn, entry } = active;
-            card.classList.remove('sda-card-expanded');
-            document.body.classList.remove('sda-map-lock');
-            btn.innerHTML = '<i class="bi bi-arrows-fullscreen"></i>';
-            btn.setAttribute('title', 'Perbesar peta');
-            btn.setAttribute('aria-label', 'Perbesar peta');
+            card.classList.remove("sda-card-expanded");
+            document.body.classList.remove("sda-map-lock");
+            btn.innerHTML = "<i class=\"bi bi-arrows-fullscreen\"></i>";
+            btn.setAttribute("title", "Perbesar peta");
+            btn.setAttribute("aria-label", "Perbesar peta");
 
             if (backdrop) {
                 backdrop.remove();
@@ -482,26 +722,26 @@
         };
 
         buttons.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const card = btn.closest('.sda-card');
+            btn.addEventListener("click", () => {
+                const card = btn.closest(".sda-card");
                 const entry = registry[btn.dataset.mapExpand];
 
-                if (card.classList.contains('sda-card-expanded')) {
+                if (card.classList.contains("sda-card-expanded")) {
                     close();
                     return;
                 }
 
                 close();
 
-                card.classList.add('sda-card-expanded');
-                document.body.classList.add('sda-map-lock');
-                btn.innerHTML = '<i class="bi bi-fullscreen-exit"></i>';
-                btn.setAttribute('title', 'Tutup peta besar');
-                btn.setAttribute('aria-label', 'Tutup peta besar');
+                card.classList.add("sda-card-expanded");
+                document.body.classList.add("sda-map-lock");
+                btn.innerHTML = "<i class=\"bi bi-fullscreen-exit\"></i>";
+                btn.setAttribute("title", "Tutup peta besar");
+                btn.setAttribute("aria-label", "Tutup peta besar");
 
-                backdrop = document.createElement('div');
-                backdrop.className = 'sda-map-backdrop';
-                backdrop.addEventListener('click', close);
+                backdrop = document.createElement("div");
+                backdrop.className = "sda-map-backdrop";
+                backdrop.addEventListener("click", close);
                 document.body.appendChild(backdrop);
 
                 active = { card, btn, entry };
@@ -522,20 +762,21 @@
             });
         });
 
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && active) close();
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && active) close();
         });
     }
 
     function init() {
-        if (typeof L === 'undefined') return;
+        if (typeof L === "undefined") return;
         initStasiun();
         initTimbulan();
+        initPerusahaan();
         initExpanders();
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
     } else {
         init();
     }

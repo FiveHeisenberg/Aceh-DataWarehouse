@@ -122,16 +122,55 @@
             <div class="col-lg-5">
                 <div class="sda-card p-3 h-100">
                     <h6 class="fw-bold mb-0">Komposisi Jenis Sampah</h6>
-                    <div class="text-muted small mb-2">{{ $tahun }} &middot; proporsi volume per jenis dominan</div>
+                    <div class="text-muted small mb-2">{{ $tahun }} &middot; klik irisan untuk detail wilayah</div>
                     @if (count($komposisi))
                         <div id="chartKomposisiSampah" class="sda-chart"></div>
                     @else
                         <div class="sda-empty">Belum ada komposisi jenis sampah untuk tahun {{ $tahun }}.</div>
                     @endif
                     <script type="application/json" id="data-komposisi-sampah">@json($komposisi)</script>
+                    <script type="application/json" id="data-detail-komposisi">@json($detailKomposisi)</script>
                 </div>
             </div>
         </div>
+
+        {{-- Rekap per wilayah --}}
+        @php
+            $fmt1 = fn ($n) => number_format((float) $n, 1, ',', '.');
+            $fmtInt = fn ($n) => number_format((float) $n, 0, ',', '.');
+        @endphp
+        <div class="sec-title">Timbulan &amp; Kapasitas Sampah Per Wilayah</div>
+        <div class="prod-panel mb-4">
+            <div class="table-responsive">
+                <table class="table tbl-prod">
+                    <thead>
+                        <tr>
+                            <th>Wilayah</th>
+                            <th class="num">Timbulan Sampah</th>
+                            <th class="num">Kapasitas Fasilitas</th>
+                            <th class="num">Utilisasi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($rekapWilayah as $r)
+                            <tr>
+                                <td>{{ $r['wilayah'] }}</td>
+                                <td class="num">{{ $fmt1($r['timbulan_ton']) }} ton</td>
+                                <td class="num">{{ $fmt1($r['kapasitas_ton']) }} ton</td>
+                                <td class="num">{{ $fmt1($r['utilisasi_persen']) }}%</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-center text-muted">Belum ada data timbulan sampah untuk tahun {{ $tahun }}.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {{-- Shared drill-down modal (self-contained, no Bootstrap dependency) --}}
+        @include('Sda-Lingkungan.partials.drill-modal')
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
@@ -194,16 +233,45 @@
             const komEl = $('chartKomposisiSampah');
             if (komEl) {
                 const rows = JSON.parse($('data-komposisi-sampah').textContent);
-                new ApexCharts(komEl, {
+                const detail = JSON.parse($('data-detail-komposisi').textContent);
+
+                function showKomposisiDetail(row) {
+                    const items = detail[row.label] || [];
+                    window.SdaDrill.open({
+                        title: 'Detail Wilayah Jenis Sampah',
+                        badge: { text: row.label, color: row.warna },
+                        emptyText: 'Tidak ada catatan untuk jenis sampah ini.',
+                        columns: [
+                            { label: 'Kabupaten/Kota', key: 'wilayah' },
+                            { label: 'Volume Timbulan (Ton)', key: 'volume', render: function (v) {
+                                return { text: v === null || v === undefined ? '-' : num(v) + ' ton' };
+                            } },
+                            { label: 'Kapasitas Fasilitas (Ton)', key: 'kapasitas', render: function (v) {
+                                return { text: v === null || v === undefined ? '-' : num(v) + ' ton' };
+                            } },
+                            { label: 'Tanggal/Periode', key: 'tanggal' },
+                        ],
+                        rows: items,
+                    });
+                }
+
+                const chartKomposisi = new ApexCharts(komEl, {
                     ...base,
                     series: rows.map((r) => r.jumlah),
                     labels: rows.map((r) => r.label),
-                    chart: { ...base.chart, type: 'donut', height: 300 },
+                    chart: { ...base.chart, type: 'donut', height: 300, events: {
+                        dataPointSelection: function (e, ctx, cfg) {
+                            const r = rows[cfg && cfg.dataPointIndex];
+                            if (r) showKomposisiDetail(r);
+                        },
+                    } },
                     colors: rows.map((r) => r.warna),
-                    legend: { position: 'bottom', fontSize: '12px' },
+                    legend: { position: 'bottom', fontSize: '12px', onItemClick: { toggleDataSeries: false } },
                     plotOptions: { pie: { donut: { size: '62%' } } },
                     tooltip: { theme: 'light', y: { formatter: (v) => num(v) + ' ton' } },
-                }).render();
+                });
+                chartKomposisi.render();
+                window.SdaDrill.bindChart(komEl, rows, showKomposisiDetail);
             }
         });
     </script>
