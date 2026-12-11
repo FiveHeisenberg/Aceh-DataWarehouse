@@ -207,7 +207,8 @@
                     </a>
                     <div class="collapse ms-4 mt-1 {{ request()->routeIs('penduduk.*') ? 'show' : '' }}" id="submenuPenduduk" data-bs-parent="#sidebarMenu">
                         <a href="{{ route('penduduk.jumlah_penduduk') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.jumlah_penduduk') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Jumlah Penduduk</a>
-                        <a href="{{ route('penduduk.kartu_keluarga') }}" class="d-block text-decoration-none py-2 px-2 {{ request()->routeIs('penduduk.kartu_keluarga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kartu Keluarga</a>
+                        <a href="{{ route('penduduk.kartu_keluarga') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.kartu_keluarga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kartu Keluarga</a>
+                        <a href="{{ route('penduduk.kepadatan_penduduk') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('penduduk.kepadatan_penduduk') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepadatan Penduduk</a>
                     </div>
                 </div>
 
@@ -242,11 +243,12 @@
                         </div>
                         <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
                     </a>
-                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dispenda.*') ? 'show' : '' }}" id="submenuKesehatan" data-bs-parent="#sidebarMenu">
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('kesehatan.*') ? 'show' : '' }}" id="submenuKesehatan" data-bs-parent="#sidebarMenu">
                         <a href="{{ route('kesehatan.rumah-sakit') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.rumah-sakit') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rumah Sakit</a>
                         <a href="{{ route('kesehatan.penyakit') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.penyakit') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Penyakit</a>
                         <a href="{{ route('kesehatan.tenaga-medis') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.tenaga-medis') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Tenaga Medis</a>
                         <a href="{{ route('kesehatan.ketersediaan-fasilitas') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.ketersediaan-fasilitas') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ketersediaan Fasilitas</a>
+                        <a href="{{ route('kesehatan.indikator-pelayanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('kesehatan.indikator-pelayanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Indikator Layanan</a>
                     </div>
                 </div>
 
