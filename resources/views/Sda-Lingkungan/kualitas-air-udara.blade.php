@@ -86,6 +86,7 @@
                     <div>
                         <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Air (IKA)
                             <span class="sda-badge" style="background:{{ $ikaBadge['bg'] }};color:{{ $ikaBadge['color'] }};">{{ $ikaBadge['label'] }}</span>
+                            <button type="button" class="btn btn-link p-0 text-muted" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikaFormula }}" aria-label="Rumus IKA"><i class="bi bi-info-circle"></i></button>
                         </div>
                         <div class="kpi-value">{{ number_format($ika, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span></div>
                         <div class="kpi-sub">Rata-rata status mutu {{ $tahun }}</div>
@@ -98,6 +99,7 @@
                     <div>
                         <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Udara (IKU)
                             <span class="sda-badge" style="background:{{ $ikuBadge['bg'] }};color:{{ $ikuBadge['color'] }};">{{ $ikuBadge['label'] }}</span>
+                            <button type="button" class="btn btn-link p-0 text-muted" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikuFormula }}" aria-label="Rumus IKU"><i class="bi bi-info-circle"></i></button>
                         </div>
                         <div class="kpi-value">{{ number_format($iku, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span></div>
                         <div class="kpi-sub">Rata-rata kategori ISPU {{ $tahun }}</div>
@@ -148,6 +150,14 @@
                                     <button type="button" class="sda-filter-btn" data-station-filter="Udara">Stasiun Udara</button>
                                 </div>
                             @endif
+                            @if ($mapWilayahList ?? false)
+                                <select id="filterMapWilayah" class="form-select form-select-sm w-auto" aria-label="Filter wilayah peta">
+                                    <option value="">Semua Wilayah</option>
+                                    @foreach ($mapWilayahList as $w)
+                                        <option value="{{ $w }}">{{ $w }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
                         </div>
                     </div>
                     @if (count($stasiun) || count($petaIka) || count($petaIku))
@@ -164,12 +174,25 @@
                 <div class="sda-card p-3 h-100">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <h6 class="fw-bold mb-0">Tren Kualitas Air &amp; Udara</h6>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Mode tren">
-                            <input type="radio" class="btn-check" name="trenKualitasMode" id="trenKualitasTahunan" value="tahunan" checked autocomplete="off">
-                            <label class="btn btn-outline-secondary" for="trenKualitasTahunan">Tahunan</label>
-                            <input type="radio" class="btn-check" name="trenKualitasMode" id="trenKualitasBulanan" value="bulanan" autocomplete="off">
-                            <label class="btn btn-outline-secondary" for="trenKualitasBulanan">Bulanan</label>
-                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <select id="filterTahunTren" class="form-select form-select-sm w-auto" aria-label="Filter tahun tren">
+                            @forelse ($tahunList as $t)
+                                <option value="{{ $t }}" @selected((int) $t === (int) $tahun)>{{ $t }}</option>
+                            @empty
+                                <option value="{{ $tahun }}">{{ $tahun }}</option>
+                            @endforelse
+                        </select>
+                        <select id="filterModeTren" class="form-select form-select-sm w-auto" aria-label="Mode tren">
+                            <option value="tahunan" selected>Tahunan</option>
+                            <option value="bulanan">Bulanan</option>
+                        </select>
+                        <select id="filterWilayahTren" class="form-select form-select-sm w-auto" aria-label="Filter wilayah tren">
+                            <option value="">Semua Wilayah</option>
+                            @foreach ($wilayahListForTrend ?? [] as $w)
+                                <option value="{{ $w }}">{{ $w }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="text-muted small mb-2" id="trenKualitasSubtitle">Skor IKA &amp; IKU per tahun (0–100)</div>
                     @if (count($tren['tahun']))
@@ -179,6 +202,8 @@
                     @endif
                     <script type="application/json" id="data-tren-kualitas">@json($tren)</script>
                     <script type="application/json" id="data-tren-kualitas-bulanan">@json($trenBulanan)</script>
+                    <script type="application/json" id="data-tren-bulanan-tahun">@json($trenBulananByYear ?? [])</script>
+                    <script type="application/json" id="data-tren-per-wilayah">@json($trenPerWilayah ?? [])</script>
                 </div>
             </div>
         </div>
@@ -202,34 +227,24 @@
                     <h6 class="fw-bold mb-0">Status Mutu Sampel</h6>
                     <div class="text-muted small mb-2">{{ $tahun }} &middot; klik irisan untuk detail lokasi sampel</div>
 
-                    {{-- Donut tabs --}}
-                    <div class="donut-tabs" role="tablist" aria-label="Status mutu tabs">
-                        <button type="button" class="donut-tab is-active" data-tab="air" role="tab" aria-selected="true" aria-controls="panel-air">Air</button>
-                        <button type="button" class="donut-tab" data-tab="udara" role="tab" aria-selected="false" aria-controls="panel-udara">Udara</button>
+                    {{-- Donut dropdown --}}
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <label for="donutFilter" class="form-label mb-0 small">Tampilkan:</label>
+                        <select id="donutFilter" class="form-select form-select-sm w-auto" aria-label="Filter donut status mutu">
+                            <option value="air" selected>Status Mutu Air</option>
+                            <option value="udara">Kategori ISPU Udara</option>
+                            <option value="gabungan">Gabungan Air + Udara</option>
+                        </select>
                     </div>
 
-                    {{-- Air panel --}}
-                    <div class="donut-panel is-active" id="panel-air" role="tabpanel" aria-labelledby="tab-air">
-                        @if (count($statusMutu))
-                            <div id="chartStatusMutuAir" class="sda-chart"></div>
-                        @else
-                            <div class="sda-empty">Belum ada data status mutu air untuk tahun {{ $tahun }}.</div>
-                        @endif
-                    </div>
-
-                    {{-- Udara panel --}}
-                    <div class="donut-panel" id="panel-udara" role="tabpanel" aria-labelledby="tab-udara" hidden>
-                        @if (isset($statusMutuUdara) && count($statusMutuUdara))
-                            <div id="chartStatusMutuUdara" class="sda-chart"></div>
-                        @else
-                            <div class="sda-empty">Belum ada data status mutu udara untuk tahun {{ $tahun }}.</div>
-                        @endif
-                    </div>
+                    {{-- Donut container (single, content swapped by JS) --}}
+                    <div id="chartStatusMutu" class="sda-chart"></div>
 
                     <script type="application/json" id="data-status-mutu-air">@json($statusMutu)</script>
                     <script type="application/json" id="data-detail-mutu-air">@json($detailMutuAir)</script>
                     <script type="application/json" id="data-status-mutu-udara">@json($statusMutuUdara ?? [])</script>
                     <script type="application/json" id="data-detail-mutu-udara">@json($detailMutuUdara ?? [])</script>
+                    <script type="application/json" id="data-status-mutu-gabungan">@json($statusMutuGabungan ?? [])</script>
                 </div>
             </div>
         </div>
@@ -247,6 +262,8 @@
                         <tr>
                             <th>Wilayah</th>
                             <th class="num">Jumlah Stasiun</th>
+                            <th class="num">Min Stasiun</th>
+                            <th class="num">Status</th>
                             <th class="num">Skor IKA</th>
                             <th class="num">Skor IKU</th>
                         </tr>
@@ -256,12 +273,20 @@
                             <tr>
                                 <td>{{ $r['wilayah'] }}</td>
                                 <td class="num">{{ $fmtInt($r['jumlah_stasiun']) }} stasiun</td>
+                                <td class="num">{{ $fmtInt($r['min_stasiun'] ?? 3) }}</td>
+                                <td class="num">
+                                    @if (($r['stasiun_cukup'] ?? false))
+                                        <span class="sda-badge" style="background:#d1fae5;color:#065f46;">Cukup</span>
+                                    @else
+                                        <span class="sda-badge" style="background:#fdecec;color:#c0503b;">Kurang</span>
+                                    @endif
+                                </td>
                                 <td class="num">{{ $r['ika'] === null ? '-' : $fmt1($r['ika']) }}</td>
                                 <td class="num">{{ $r['iku'] === null ? '-' : $fmt1($r['iku']) }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="text-center text-muted">Belum ada data kualitas air/udara untuk tahun {{ $tahun }}.</td>
+                                <td colspan="6" class="text-center text-muted">Belum ada data kualitas air/udara untuk tahun {{ $tahun }}.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -311,23 +336,48 @@
                 tooltip: { theme: 'light' },
             };
 
-            // Tren IKA & IKU (tahunan / bulanan)
+            // Tren IKA & IKU (cascading dropdowns: Tahun → Mode → Wilayah)
             const trenEl = $('chartTrenKualitas');
             if (trenEl) {
                 const trenTahunan = JSON.parse($('data-tren-kualitas').textContent);
                 const trenBulanan = JSON.parse($('data-tren-kualitas-bulanan').textContent);
+                const trenBulananByYear = JSON.parse($('data-tren-bulanan-tahun').textContent || '{}');
+                const trenPerWilayah = JSON.parse($('data-tren-per-wilayah').textContent || '{}');
                 const trenSubtitle = $('trenKualitasSubtitle');
                 let trenChart = null;
 
-                function renderTrenKualitas(mode) {
-                    const isBulanan = mode === 'bulanan';
-                    const data = isBulanan ? trenBulanan : trenTahunan;
-                    const categories = isBulanan ? data.bulan : data.tahun;
+                const filterTahunTren = $('filterTahunTren');
+                const filterModeTren = $('filterModeTren');
+                const filterWilayahTren = $('filterWilayahTren');
+
+                function getTrenData(tahun, mode, wilayah) {
+                    const yearKey = String(tahun);
+                    if (wilayah && trenPerWilayah[wilayah]) {
+                        const w = trenPerWilayah[wilayah];
+                        if (mode === 'bulanan') {
+                            return w.bulanan?.[yearKey] || {
+                                bulan: trenBulanan.bulan,
+                                ika: Array(12).fill(null),
+                                iku: Array(12).fill(null),
+                            };
+                        }
+                        return w.tahunan || { tahun: [], ika: [], iku: [] };
+                    }
+                    if (mode === 'bulanan') {
+                        return trenBulananByYear[yearKey] || trenBulanan;
+                    }
+                    return trenTahunan;
+                }
+
+                function renderTrenKualitas(tahun, mode, wilayah) {
+                    const data = getTrenData(tahun, mode, wilayah);
+                    const categories = mode === 'bulanan' ? data.bulan : data.tahun;
 
                     if (trenSubtitle) {
-                        trenSubtitle.textContent = isBulanan
-                            ? 'Skor IKA & IKU per bulan pada {{ $tahun }} (0–100)'
-                            : 'Skor IKA & IKU per tahun (0–100)';
+                        const wilText = wilayah ? ' — ' + wilayah : '';
+                        trenSubtitle.textContent = mode === 'bulanan'
+                            ? 'Skor IKA & IKU per bulan pada ' + tahun + wilText + ' (0–100)'
+                            : 'Skor IKA & IKU per tahun' + wilText + ' (0–100)';
                     }
 
                     if (trenChart) trenChart.destroy();
@@ -349,13 +399,28 @@
                     trenChart.render();
                 }
 
-                renderTrenKualitas('tahunan');
+                // Initialize with current filters
+                const currentTahun = filterTahunTren ? filterTahunTren.value : '{{ $tahun }}';
+                const currentMode = filterModeTren ? filterModeTren.value : 'tahunan';
+                const currentWilayah = filterWilayahTren ? filterWilayahTren.value : '';
+                renderTrenKualitas(currentTahun, currentMode, currentWilayah);
 
-                document.querySelectorAll('input[name="trenKualitasMode"]').forEach((radio) => {
-                    radio.addEventListener('change', function () {
-                        renderTrenKualitas(this.value);
+                // Event listeners for cascading dropdowns
+                if (filterTahunTren) {
+                    filterTahunTren.addEventListener('change', function () {
+                        renderTrenKualitas(this.value, filterModeTren?.value || 'tahunan', filterWilayahTren?.value || '');
                     });
-                });
+                }
+                if (filterModeTren) {
+                    filterModeTren.addEventListener('change', function () {
+                        renderTrenKualitas(filterTahunTren?.value || '{{ $tahun }}', this.value, filterWilayahTren?.value || '');
+                    });
+                }
+                if (filterWilayahTren) {
+                    filterWilayahTren.addEventListener('change', function () {
+                        renderTrenKualitas(filterTahunTren?.value || '{{ $tahun }}', filterModeTren?.value || 'tahunan', this.value);
+                    });
+                }
             }
 
             // IKA/IKU per kabupaten
@@ -376,13 +441,14 @@
                 }).render();
             }
 
-            // --- Donut tabs (Air/Udara) ---
-            const donutTabs = document.querySelectorAll('.donut-tab');
-            const donutPanels = document.querySelectorAll('.donut-panel');
+            // --- Donut dropdown (Air/Udara/Gabungan) ---
+            const donutFilter = $('donutFilter');
+            const donutEl = $('chartStatusMutu');
             const airData = JSON.parse($('data-status-mutu-air').textContent);
             const airDetail = JSON.parse($('data-detail-mutu-air').textContent);
             const udaraData = JSON.parse($('data-status-mutu-udara').textContent);
             const udaraDetail = JSON.parse($('data-detail-mutu-udara').textContent);
+            const gabunganData = JSON.parse($('data-status-mutu-gabungan').textContent);
 
             function ispuScore(kategori) {
                 const s = String(kategori || '').toLowerCase();
@@ -440,88 +506,63 @@
                 });
             }
 
-            let chartAir = null;
-            let chartUdara = null;
+            function showGabunganDetail(row) {
+                // Gabungan includes both air and udara; use tipe to route
+                if (row.tipe === 'Air') {
+                    showAirDetail(row);
+                } else {
+                    showUdaraDetail(row);
+                }
+            }
 
-            function buildAirDonut() {
-                const el = $('chartStatusMutuAir');
-                if (!el || chartAir) return;
-                chartAir = new ApexCharts(el, {
+            let donutChart = null;
+
+            function buildDonut(data, detailHandler) {
+                if (!donutEl) return;
+                if (donutChart) donutChart.destroy();
+
+                donutChart = new ApexCharts(donutEl, {
                     ...base,
-                    series: airData.map(function (r) { return r.jumlah; }),
-                    labels: airData.map(function (r) { return r.label; }),
+                    series: data.map(function (r) { return r.jumlah; }),
+                    labels: data.map(function (r) { return r.label; }),
                     chart: { ...base.chart, type: 'donut', height: 300, events: {
                         dataPointSelection: function (e, ctx, cfg) {
-                            const r = airData[cfg && cfg.dataPointIndex];
-                            if (r) showAirDetail(r);
+                            const r = data[cfg && cfg.dataPointIndex];
+                            if (r) detailHandler(r);
                         },
                         legendClick: function (e, ctx, cfg) {
                             const idx = (cfg && cfg.dataPointIndex !== undefined) ? cfg.dataPointIndex : (cfg ? cfg.seriesIndex : undefined);
-                            const r = airData[idx];
-                            if (r) showAirDetail(r);
+                            const r = data[idx];
+                            if (r) detailHandler(r);
                         },
                     } },
-                    colors: airData.map(function (r) { return r.warna; }),
+                    colors: data.map(function (r) { return r.warna; }),
                     legend: { position: 'bottom', fontSize: '12px', onItemClick: { toggleDataSeries: false } },
                     plotOptions: { pie: { donut: { size: '62%' } } },
                     tooltip: { theme: 'light', y: { formatter: function (v) { return num(v) + ' lokasi'; } } },
                 });
-                chartAir.render();
-                window.SdaDrill.bindChart(el, airData, showAirDetail);
+                donutChart.render();
+                window.SdaDrill.bindChart(donutEl, data, detailHandler);
             }
 
-            function buildUdaraDonut() {
-                const el = $('chartStatusMutuUdara');
-                if (!el || chartUdara) return;
-                chartUdara = new ApexCharts(el, {
-                    ...base,
-                    series: udaraData.map(function (r) { return r.jumlah; }),
-                    labels: udaraData.map(function (r) { return r.label; }),
-                    chart: { ...base.chart, type: 'donut', height: 300, events: {
-                        dataPointSelection: function (e, ctx, cfg) {
-                            const r = udaraData[cfg && cfg.dataPointIndex];
-                            if (r) showUdaraDetail(r);
-                        },
-                        legendClick: function (e, ctx, cfg) {
-                            const idx = (cfg && cfg.dataPointIndex !== undefined) ? cfg.dataPointIndex : (cfg ? cfg.seriesIndex : undefined);
-                            const r = udaraData[idx];
-                            if (r) showUdaraDetail(r);
-                        },
-                    } },
-                    colors: udaraData.map(function (r) { return r.warna; }),
-                    legend: { position: 'bottom', fontSize: '12px', onItemClick: { toggleDataSeries: false } },
-                    plotOptions: { pie: { donut: { size: '62%' } } },
-                    tooltip: { theme: 'light', y: { formatter: function (v) { return num(v) + ' lokasi'; } } },
-                });
-                chartUdara.render();
-                window.SdaDrill.bindChart(el, udaraData, showUdaraDetail);
+            function renderDonut(filter) {
+                if (filter === 'udara') {
+                    buildDonut(udaraData, showUdaraDetail);
+                } else if (filter === 'gabungan') {
+                    buildDonut(gabunganData, showGabunganDetail);
+                } else {
+                    buildDonut(airData, showAirDetail);
+                }
             }
 
-            function switchDonutTab(tabName) {
-                donutTabs.forEach(function (tab) {
-                    const isActive = tab.dataset.tab === tabName;
-                    tab.classList.toggle('is-active', isActive);
-                    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                });
-                donutPanels.forEach(function (panel) {
-                    const isActive = panel.id === 'panel-' + tabName;
-                    panel.classList.toggle('is-active', isActive);
-                    panel.hidden = !isActive;
-                });
-                window.requestAnimationFrame(function () {
-                    if (tabName === 'udara') buildUdaraDonut();
-                    else buildAirDonut();
+            if (donutFilter) {
+                donutFilter.addEventListener('change', function () {
+                    renderDonut(this.value);
                 });
             }
 
-            donutTabs.forEach(function (tab) {
-                tab.addEventListener('click', function () {
-                    switchDonutTab(this.dataset.tab);
-                });
-            });
-
-            // Donut air aktif secara default; udara dibuat saat tab-nya dibuka.
-            if ($('chartStatusMutuAir')) buildAirDonut();
+            // Default: Air
+            renderDonut('air');
 
         });
     </script>

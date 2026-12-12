@@ -162,6 +162,9 @@
                                 <option value="{{ $bidang }}">{{ $bidang }}</option>
                             @endforeach
                         </select>
+                        <select id="filterPerusahaan" class="form-select form-select-sm w-auto" aria-label="Filter perusahaan" disabled>
+                            <option value="">Pilih bidang usaha dulu</option>
+                        </select>
                     </div>
                     @if (count($petaPerusahaan))
                         <div id="petaPerusahaan" data-geojson="{{ asset('js/Penduduk/aceh-kabupaten.geojson') }}"></div>

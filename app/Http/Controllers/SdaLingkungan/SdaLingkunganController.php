@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Catatan metodologi: DWH menyimpan parameter mentah (status mutu air, kategori
  * ISPU udara, volume sampah, luas tutupan lahan, izin). "Indeks Kualitas Air (IKA)"
- * dan "Indeks Kualitas Udara (IKU)" di halaman ini adalah SKOR TURUNAN 0–100 yang
+ * dan "Indeks Kualitas Udara (IKU)" di halaman ini adalah SKOR TURUNAN 0â€“100 yang
  * dihitung dari kategori/status pada data, bukan indeks resmi pemerintah. Tujuannya
  * memberi ringkasan cepat; angka mentah tetap ditampilkan di grafik & tabel.
  *
@@ -44,7 +44,7 @@ class SdaLingkunganController extends Controller
         return $tahun;
     }
 
-    /** Skor turunan kualitas air dari status mutu (0–100). */
+    /** Skor turunan kualitas air dari status mutu (0â€“100). */
     private function waterScoreSql(): string
     {
         return "AVG(CASE
@@ -55,7 +55,7 @@ class SdaLingkunganController extends Controller
             ELSE 50 END)";
     }
 
-    /** Skor turunan kualitas udara dari kategori ISPU (0–100). */
+    /** Skor turunan kualitas udara dari kategori ISPU (0â€“100). */
     private function airScoreSql(): string
     {
         return "AVG(CASE
@@ -67,7 +67,7 @@ class SdaLingkunganController extends Controller
             ELSE 70 END)";
     }
 
-    /** Skor turunan kualitas air untuk satu baris status mutu (0–100). */
+    /** Skor turunan kualitas air untuk satu baris status mutu (0â€“100). */
     private function waterScoreFromStatus(?string $status): float
     {
         $s = strtolower((string) $status);
@@ -81,7 +81,7 @@ class SdaLingkunganController extends Controller
         };
     }
 
-    /** Skor turunan kualitas udara untuk satu baris kategori ISPU (0–100). */
+    /** Skor turunan kualitas udara untuk satu baris kategori ISPU (0â€“100). */
     private function airScoreFromCategory(?string $kategori): float
     {
         $s = strtolower((string) $kategori);
@@ -96,7 +96,7 @@ class SdaLingkunganController extends Controller
         };
     }
 
-    /** Kategori + warna badge untuk skor 0–100 (dipakai KPI IKA/IKU). */
+    /** Kategori + warna badge untuk skor 0â€“100 (dipakai KPI IKA/IKU). */
     private function scoreBadge(float $score): array
     {
         return match (true) {
@@ -220,6 +220,9 @@ class SdaLingkunganController extends Controller
         );
         $rekapStasiun = collect($rekapStasiunRows)->pluck('jumlah', 'wilayah')->all();
 
+        // ---- Config: minimal stasiun per wilayah untuk validitas statistik ----
+        $minStasiunPerWilayah = 3;
+
         $rekapWilayah = collect($ikaRows->keys())
             ->merge($ikuRows->keys())
             ->merge(array_keys($rekapStasiun))
@@ -227,6 +230,8 @@ class SdaLingkunganController extends Controller
             ->map(fn ($nama) => [
                 'wilayah' => $nama,
                 'jumlah_stasiun' => (int) ($rekapStasiun[$nama] ?? 0),
+                'min_stasiun' => $minStasiunPerWilayah,
+                'stasiun_cukup' => (($rekapStasiun[$nama] ?? 0) >= $minStasiunPerWilayah),
                 'ika' => isset($ikaRows[$nama]) ? round((float) $ikaRows[$nama]->nilai, 1) : null,
                 'iku' => isset($ikuRows[$nama]) ? round((float) $ikuRows[$nama]->nilai, 1) : null,
             ])
@@ -258,29 +263,44 @@ class SdaLingkunganController extends Controller
             'iku' => $trenYears->map(fn ($t) => round((float) ($ikuTren[$t]->nilai ?? 0), 1))->all(),
         ];
 
-        // ---- Tren bulanan (12 bulan pada tahun aktif) ----
+        // ---- Tren bulanan (12 bulan per tahun, untuk semua tahun yang tersedia) ----
         $bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-        $ikaBulananRows = $db->query()->fromSub($wilayah, 'w')
+        $ikaBulananAll = $db->query()->fromSub($wilayah, 'w')
             ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun)
+            ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
-            ->select('dw.bulan', DB::raw("$waterScore as nilai"))
-            ->groupBy('dw.bulan')->get()->keyBy('bulan');
+            ->select('dw.tahun', 'dw.bulan', DB::raw("$waterScore as nilai"))
+            ->groupBy('dw.tahun', 'dw.bulan')
+            ->get()
+            ->groupBy('tahun');
 
-        $ikuBulananRows = $db->query()->fromSub($wilayah, 'w')
+        $ikuBulananAll = $db->query()->fromSub($wilayah, 'w')
             ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun)
+            ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
-            ->select('dw.bulan', DB::raw("$airScore as nilai"))
-            ->groupBy('dw.bulan')->get()->keyBy('bulan');
+            ->select('dw.tahun', 'dw.bulan', DB::raw("$airScore as nilai"))
+            ->groupBy('dw.tahun', 'dw.bulan')
+            ->get()
+            ->groupBy('tahun');
 
-        $trenBulanan = [
+        $trenBulananByYear = [];
+        foreach ($tahunList as $t) {
+            $ikaByMonth = ($ikaBulananAll[$t] ?? collect())->keyBy('bulan');
+            $ikuByMonth = ($ikuBulananAll[$t] ?? collect())->keyBy('bulan');
+            $trenBulananByYear[(string) $t] = [
+                'bulan' => $bulanLabels,
+                'ika' => array_map(fn ($b) => isset($ikaByMonth[$b]) ? round((float) $ikaByMonth[$b]->nilai, 1) : null, range(1, 12)),
+                'iku' => array_map(fn ($b) => isset($ikuByMonth[$b]) ? round((float) $ikuByMonth[$b]->nilai, 1) : null, range(1, 12)),
+            ];
+        }
+
+        $trenBulanan = $trenBulananByYear[(string) $tahun] ?? [
             'bulan' => $bulanLabels,
-            'ika' => array_map(fn ($b) => isset($ikaBulananRows[$b]) ? round((float) $ikaBulananRows[$b]->nilai, 1) : null, range(1, 12)),
-            'iku' => array_map(fn ($b) => isset($ikuBulananRows[$b]) ? round((float) $ikuBulananRows[$b]->nilai, 1) : null, range(1, 12)),
+            'ika' => array_fill(0, 12, null),
+            'iku' => array_fill(0, 12, null),
         ];
 
         // ---- Peta choropleth IKA/IKU per kabupaten (seluruh wilayah, tahun aktif) ----
@@ -396,6 +416,103 @@ class SdaLingkunganController extends Controller
                 'warna' => $warnaIsu[$r->label] ?? '#94A3B8',
             ])->values()->all();
 
+        // ---- Status Mutu Gabungan Air + Udara (untuk donut gabungan) ----
+        $warnaGabungan = array_merge($warnaStatus, $warnaIsu);
+        $statusMutuGabungan = collect($statusMutu)
+            ->merge($statusMutuUdara)
+            ->map(function ($item) {
+                return [
+                    'label' => $item['label'],
+                    'jumlah' => $item['jumlah'],
+                    'warna' => $item['warna'],
+                    'tipe' => isset($warnaStatus[$item['label']]) ? 'Air' : 'Udara',
+                ];
+            })
+            ->values()
+            ->all();
+
+        // ---- Tren per Wilayah (tahunan & bulanan semua tahun dalam 4 grouped queries) ----
+        $ikaWilTahunan = $db->query()->fromSub($wilayah, 'w')
+            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
+            ->whereNotNull('dw.tahun')
+            ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', DB::raw("$waterScore as nilai"))
+            ->groupBy('w.nama_kabupaten_kota', 'dw.tahun')
+            ->get()
+            ->groupBy('wilayah');
+
+        $ikuWilTahunan = $db->query()->fromSub($wilayah, 'w')
+            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
+            ->whereNotNull('dw.tahun')
+            ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', DB::raw("$airScore as nilai"))
+            ->groupBy('w.nama_kabupaten_kota', 'dw.tahun')
+            ->get()
+            ->groupBy('wilayah');
+
+        $ikaWilBulanan = $db->query()->fromSub($wilayah, 'w')
+            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
+            ->whereNotNull('dw.tahun')
+            ->whereNotNull('dw.bulan')
+            ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', 'dw.bulan', DB::raw("$waterScore as nilai"))
+            ->groupBy('w.nama_kabupaten_kota', 'dw.tahun', 'dw.bulan')
+            ->get()
+            ->groupBy('wilayah');
+
+        $ikuWilBulanan = $db->query()->fromSub($wilayah, 'w')
+            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
+            ->whereNotNull('dw.tahun')
+            ->whereNotNull('dw.bulan')
+            ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', 'dw.bulan', DB::raw("$airScore as nilai"))
+            ->groupBy('w.nama_kabupaten_kota', 'dw.tahun', 'dw.bulan')
+            ->get()
+            ->groupBy('wilayah');
+
+        $wilayahListForTrend = collect($ikaWilTahunan->keys())
+            ->merge($ikuWilTahunan->keys())
+            ->merge(collect($rekapWilayah)->pluck('wilayah'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $trenPerWilayah = [];
+        foreach ($wilayahListForTrend as $wil) {
+            $ikaYears = ($ikaWilTahunan[$wil] ?? collect())->keyBy('tahun');
+            $ikuYears = ($ikuWilTahunan[$wil] ?? collect())->keyBy('tahun');
+            $wilYears = collect($ikaYears->keys())->merge($ikuYears->keys())->unique()->sort()->values();
+
+            $ikaByYearMonth = ($ikaWilBulanan[$wil] ?? collect())->groupBy('tahun');
+            $ikuByYearMonth = ($ikuWilBulanan[$wil] ?? collect())->groupBy('tahun');
+
+            $bulananByYear = [];
+            foreach ($tahunList as $t) {
+                $ikaM = ($ikaByYearMonth[$t] ?? collect())->keyBy('bulan');
+                $ikuM = ($ikuByYearMonth[$t] ?? collect())->keyBy('bulan');
+                $bulananByYear[(string) $t] = [
+                    'bulan' => $bulanLabels,
+                    'ika' => array_map(fn ($b) => isset($ikaM[$b]) ? round((float) $ikaM[$b]->nilai, 1) : null, range(1, 12)),
+                    'iku' => array_map(fn ($b) => isset($ikuM[$b]) ? round((float) $ikuM[$b]->nilai, 1) : null, range(1, 12)),
+                ];
+            }
+
+            $trenPerWilayah[$wil] = [
+                'tahunan' => [
+                    'tahun' => $wilYears->all(),
+                    'ika' => $wilYears->map(fn ($t) => isset($ikaYears[$t]) ? round((float) $ikaYears[$t]->nilai, 1) : null)->all(),
+                    'iku' => $wilYears->map(fn ($t) => isset($ikuYears[$t]) ? round((float) $ikuYears[$t]->nilai, 1) : null)->all(),
+                ],
+                'bulanan' => $bulananByYear,
+            ];
+        }
+
+        // ---- Info rumus IKA/IKU untuk tooltip UI ----
+        $ikaFormula = 'IKA = rata-rata skor per stasiun: Memenuhi=90, Cemar Ringan=70, Cemar Sedang=50, Cemar Berat=30';
+        $ikuFormula = 'IKU = rata-rata skor per stasiun: Baik=90, Sedang=75, Tidak Sehat=55, Sangat Tidak Sehat=35, Berbahaya=20';
+
         // ---- Detail ISPU udara per kategori (untuk drill-down modal) ----
         $detailMutuUdaraRows = $db->query()->fromSub($wilayah, 'w')
             ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
@@ -444,6 +561,16 @@ class SdaLingkunganController extends Controller
         }
 
         $stasiunRows = $stasiunQuery->get();
+
+        // ---- Wilayah list for map dropdown (all kabupaten from dim_sda_wilayah) ----
+        $mapWilayahList = $db->table('dwh.dim_sda_wilayah')
+            ->select('nama_kabupaten_kota')
+            ->distinct()
+            ->orderBy('nama_kabupaten_kota')
+            ->pluck('nama_kabupaten_kota')
+            ->filter()
+            ->values()
+            ->all();
 
         $stasiunKeys = $stasiunRows->pluck('stasiun_key')->filter()->unique()->values()->all();
 
@@ -530,7 +657,10 @@ class SdaLingkunganController extends Controller
             'ika', 'iku', 'ikaBadge', 'ikuBadge', 'totalStasiun', 'stasiunAir', 'stasiunUdara',
             'perKabupaten', 'tren', 'trenBulanan', 'statusMutu', 'detailMutuAir', 'stasiun',
             'petaIka', 'petaIku', 'kabupatenCount', 'kabupatenTotal', 'rekapWilayah',
-            'statusMutuUdara', 'detailMutuUdara'
+            'statusMutuUdara', 'detailMutuUdara',
+            'statusMutuGabungan', 'trenPerWilayah', 'trenBulananByYear', 'wilayahListForTrend',
+            'ikaFormula', 'ikuFormula', 'minStasiunPerWilayah',
+            'mapWilayahList'
         ));
     }
 
@@ -769,7 +899,7 @@ class SdaLingkunganController extends Controller
             ])->values()->all())
             ->all();
 
-        // Tren penerbitan — tahunan (2024–2026)
+        // Tren penerbitan â€” tahunan (2024â€“2026)
         $trenRows = $db->table('dwh.fact_sda_izin_lingkungan as f')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
             ->select('dw.tahun', DB::raw('COUNT(*) as jumlah'))
@@ -779,7 +909,7 @@ class SdaLingkunganController extends Controller
             'jumlah' => $trenRows->map(fn ($r) => (int) $r->jumlah)->all(),
         ];
 
-        // Tren bulanan — 12 bulan untuk tahun terpilih (nilai 0 untuk bulan kosong)
+        // Tren bulanan â€” 12 bulan untuk tahun terpilih (nilai 0 untuk bulan kosong)
         $bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         $trenBulananRows = $db->table('dwh.fact_sda_izin_lingkungan as f')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
@@ -809,7 +939,7 @@ class SdaLingkunganController extends Controller
                 'status' => 'Kadaluarsa',
             ])->all();
 
-        // Komposisi status izin (donut) — tahun aktif.
+        // Komposisi status izin (donut) â€” tahun aktif.
         $statusIzin = [
             ['label' => 'Aktif', 'jumlah' => $izinAktif, 'warna' => '#0e7c6b'],
             ['label' => 'Kadaluarsa', 'jumlah' => $expiredCount, 'warna' => '#c0503b'],

@@ -341,6 +341,41 @@
         };
 
         const filterWrap = document.querySelector("[data-station-filters]");
+        const mapWilayahFilter = document.getElementById("filterMapWilayah");
+        let activeWilayah = "";
+
+        const filterByWilayah = (wilayah) => {
+            activeWilayah = norm(wilayah);
+            if (activeWilayah) {
+                markersByJenis.Air.forEach((marker) => {
+                    const show = (marker._wilayahNorm || "") === activeWilayah;
+                    if (show && !map.hasLayer(marker)) marker.addTo(map);
+                    if (!show && map.hasLayer(marker)) map.removeLayer(marker);
+                });
+                markersByJenis.Udara.forEach((marker) => {
+                    const show = (marker._wilayahNorm || "") === activeWilayah;
+                    if (show && !map.hasLayer(marker)) marker.addTo(map);
+                    if (!show && map.hasLayer(marker)) map.removeLayer(marker);
+                });
+            } else {
+                syncMarkers();
+            }
+
+            // Update choropleth to highlight selected wilayah
+            ["ika", "iku"].forEach((key) => {
+                if (choropleth[key]) {
+                    choropleth[key].eachLayer((layer) => {
+                        const nama = (layer.feature && layer.feature.properties && layer.feature.properties.nama) || "";
+                        const isSelected = activeWilayah && norm(nama) === activeWilayah;
+                        layer.setStyle({
+                            weight: isSelected ? 3 : 1.2,
+                            color: isSelected ? "#0f172a" : "rgba(255, 255, 255, .9)",
+                            fillOpacity: isSelected ? 0.95 : 0.82,
+                        });
+                    });
+                }
+            });
+        };
 
         const applyMode = (mode) => {
             activeMode = mode;
@@ -350,7 +385,8 @@
             });
 
             if (mode === "stasiun") {
-                syncMarkers();
+                if (activeWilayah) filterByWilayah(activeWilayah);
+                else syncMarkers();
             } else {
                 syncMarkers();
                 if (choropleth[mode]) choropleth[mode].addTo(map);
@@ -391,6 +427,31 @@
             });
         }
 
+        if (mapWilayahFilter) {
+            mapWilayahFilter.addEventListener("change", () => {
+                const wilayah = mapWilayahFilter.value;
+                if (wilayah === "") {
+                    activeWilayah = "";
+                    if (activeMode === "stasiun") syncMarkers();
+                    else {
+                        ["ika", "iku"].forEach((key) => {
+                            if (choropleth[key]) {
+                                choropleth[key].eachLayer((layer) => {
+                                    layer.setStyle({
+                                        weight: 1.2,
+                                        color: "rgba(255, 255, 255, .9)",
+                                        fillOpacity: 0.82,
+                                    });
+                                });
+                            }
+                        });
+                    }
+                } else {
+                    filterByWilayah(wilayah);
+                }
+            });
+        }
+
         const drawRows = (land) => {
             rows.forEach((row) => {
                 const lat = Number(row.lat);
@@ -401,6 +462,16 @@
                 const point = inside ? [lat, lng] : land.snap(row.kabupaten, [lat, lng]);
 
                 addMarker(row, point, !inside);
+            });
+
+            // Store normalized wilayah on markers for filtering
+            Object.keys(markersByJenis).forEach((jenis) => {
+                markersByJenis[jenis].forEach((marker) => {
+                    const row = rows.find((r) => r.nama === marker.getPopup().getContent().match(/<strong>([^<]+)<\/strong>/)?.[1]);
+                    if (row && row.kabupaten) {
+                        marker._wilayahNorm = norm(row.kabupaten);
+                    }
+                });
             });
 
             syncMarkers();
@@ -568,14 +639,48 @@
         const map = baseMap(mapEl);
         registry.petaPerusahaan = { map, bounds: null };
 
-        const filterSelect = document.getElementById("filterJenisUsaha");
+        const filterJenisSelect = document.getElementById("filterJenisUsaha");
+        const filterPerusahaanSelect = document.getElementById("filterPerusahaan");
         let activeJenis = "semua";
+        let activePerusahaan = "";
 
-        if (filterSelect) {
-            filterSelect.addEventListener("change", () => {
-                activeJenis = filterSelect.value;
+        if (filterJenisSelect) {
+            filterJenisSelect.addEventListener("change", () => {
+                activeJenis = filterJenisSelect.value;
+                // Update perusahaan dropdown based on selected bidang
+                updatePerusahaanDropdown();
+                activePerusahaan = "";
+                if (filterPerusahaanSelect) filterPerusahaanSelect.value = "";
                 renderMarkers();
             });
+        }
+
+        if (filterPerusahaanSelect) {
+            filterPerusahaanSelect.addEventListener("change", () => {
+                activePerusahaan = filterPerusahaanSelect.value;
+                renderMarkers();
+            });
+        }
+
+        function updatePerusahaanDropdown() {
+            if (!filterPerusahaanSelect || !landIndex) return;
+            
+            const companies = new Set();
+            values.forEach((item, namaNorm) => {
+                const feature = landIndex.features.find((f) => f.nama === namaNorm);
+                if (!feature) return;
+                
+                (item.items || []).forEach((company) => {
+                    if (activeJenis === "semua" || company.bidang === activeJenis) {
+                        companies.add(company.nama);
+                    }
+                });
+            });
+            
+            const sortedCompanies = Array.from(companies).sort();
+            filterPerusahaanSelect.innerHTML = '<option value="">Semua Perusahaan</option>' +
+                sortedCompanies.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+            filterPerusahaanSelect.disabled = sortedCompanies.length === 0;
         }
 
         let markersLayer = L.layerGroup().addTo(map);
@@ -601,9 +706,15 @@
                 const items = item.items || [];
                 if (count === 0 || items.length === 0) return;
 
-                const filtered = activeJenis === "semua"
+                let filtered = activeJenis === "semua"
                     ? items
                     : items.filter((c) => c.bidang === activeJenis);
+                
+                // Filter by specific company if selected
+                if (activePerusahaan) {
+                    filtered = filtered.filter((c) => c.nama === activePerusahaan);
+                }
+                
                 if (filtered.length === 0) return;
 
                 const radius = 0.015;
@@ -659,12 +770,15 @@
                 values.forEach((item) => {
                     (item.items || []).forEach((c) => bidangSet.add(c.bidang));
                 });
-                if (filterSelect) {
+                if (filterJenisSelect) {
                     const opts = ["semua", ...Array.from(bidangSet).sort()];
-                    filterSelect.innerHTML = opts.map((b) =>
+                    filterJenisSelect.innerHTML = opts.map((b) =>
                         `<option value="${escapeHtml(b)}">${escapeHtml(b === "semua" ? "Semua Jenis Usaha" : b)}</option>`
                     ).join("");
                 }
+
+                // Initialize perusahaan dropdown
+                updatePerusahaanDropdown();
 
                 renderMarkers();
 
