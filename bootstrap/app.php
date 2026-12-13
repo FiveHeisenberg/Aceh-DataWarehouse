@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\PerencanaanEtlCommand;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/Kesehatan/web.php',
             __DIR__.'/../routes/Ekonomi-Pangan/web.php',
             __DIR__.'/../routes/Sda-Lingkungan/web.php',
+            __DIR__.'/../routes/Perencanaan/web.php',
 
             // ðŸ“Œ NANTI TAMBAHKAN MODUL LAIN DI SINI (WEB)
             // __DIR__.'/../routes/sosial/web.php',
@@ -36,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })
+    ->withCommands([
+        PerencanaanEtlCommand::class,
+    ])
     ->withExceptions(function (Exceptions $exceptions): void {
         //
     })->create();

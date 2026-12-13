@@ -291,6 +291,25 @@
                         <a href="{{ route('sda-lingkungan.tutupan-lahan-rth') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.tutupan-lahan-rth') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Tutupan Lahan &amp; RTH</a>
                     </div>
                 </div>
+
+                <!-- Perencanaan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuPerencanaan" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('perencanaan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuPerencanaan"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-graph-up-arrow me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Perencanaan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('perencanaan.*') ? 'show' : '' }}" id="submenuPerencanaan" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('perencanaan.evaluasi-pembangunan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.evaluasi-pembangunan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Evaluasi Pembangunan</a>
+                        <a href="{{ route('perencanaan.program-kegiatan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.program-kegiatan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Program &amp; Kegiatan</a>
+                        <a href="{{ route('perencanaan.target-realisasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.target-realisasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Target &amp; Realisasi</a>
+                    </div>
+                </div>
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->
