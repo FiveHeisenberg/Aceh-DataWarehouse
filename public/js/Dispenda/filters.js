@@ -2,18 +2,14 @@
  * Aceh Data Warehouse - Modul Dispenda / Filter bar (shared)
  * File: public/js/Dispenda/filters.js
  *
- * Baris filter memakai GET form biasa, jadi setiap perubahan = full page reload.
- * Script ini menutup dua hal yang tidak otomatis ada di form biasa:
- *   1. submit otomatis saat select berubah
+ * Baris filter memakai GET form biasa dan diterapkan lewat tombol "Filter"
+ * (dropdown TIDAK submit otomatis), jadi perubahan bisa dipilih bertahap.
+ * Script ini menangani:
+ *   1. debounce submit untuk input pencarian teks (data-debounce)
  *   2. posisi scroll tetap sama setelah reload
  */
 (function () {
     'use strict';
-
-    // ------------------------------------------------------------- auto submit
-    document.querySelectorAll('[data-autosubmit]').forEach((el) => {
-        el.addEventListener('change', () => el.form.submit());
-    });
 
     // --------------------------------------------------------------- debounce
     document.querySelectorAll('[data-debounce]').forEach((el) => {

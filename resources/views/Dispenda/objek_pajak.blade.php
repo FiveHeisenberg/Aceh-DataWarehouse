@@ -155,7 +155,7 @@
                 <span class="fw-medium" style="font-size: .875rem; color: #111827;">Filter:</span>
 
                 <label for="filter-kategori" class="visually-hidden">Kategori pajak</label>
-                <select name="kategori" id="filter-kategori" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="kategori" id="filter-kategori" class="form-select form-select-sm" style="width: auto;">
                     <option value="Semua" @selected($kategori === 'Semua')>Semua</option>
                     @foreach ($kategoriOptions as $k)
                         <option value="{{ $k['id'] }}" @selected((string) $kategori === (string) $k['id'])>{{ $k['name'] }}</option>
@@ -163,7 +163,7 @@
                 </select>
 
                 <label for="filter-kab" class="visually-hidden">Kabupaten/Kota</label>
-                <select name="kabupaten" id="filter-kab" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="kabupaten" id="filter-kab" class="form-select form-select-sm" style="width: auto;">
                     <option value="Semua" @selected($kabupaten === 'Semua')>Semua</option>
                     @foreach ($wilayahOptions as $w)
                         <option value="{{ $w['id'] }}" @selected((string) $kabupaten === (string) $w['id'])>{{ $strip($w['name']) }}</option>
@@ -178,6 +178,9 @@
                     <option value="Non-Aktif" @selected(($filters['status'] ?? '') === 'Non-Aktif')>Non-Aktif</option>
                 </select>
 
+                <button type="submit" class="btn btn-sm text-white" style="background-color: #111827; border-color: #111827;">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
                 <button type="submit" formaction="{{ route('dispenda.objek-pajak.export') }}" class="btn btn-sm text-white" style="background-color: #0d9488; border-color: #0d9488;">
                     <i class="bi bi-download me-1"></i>Export Data
                 </button>

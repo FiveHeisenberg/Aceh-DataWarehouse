@@ -43,12 +43,15 @@
                 <div class="d-flex gap-2 align-items-center flex-shrink-0">
                     <div>
                         <label for="filter-tahun" class="panel-sub mb-0">Tahun tren</label>
-                        <select name="tahun" id="filter-tahun" class="form-select form-select-sm shadow-sm" data-autosubmit>
+                        <select name="tahun" id="filter-tahun" class="form-select form-select-sm shadow-sm">
                             @foreach ($availableYears as $y)
                                 <option value="{{ $y }}" @selected((int) $y === (int) $tahun)>{{ $y }}</option>
                             @endforeach
                         </select>
                     </div>
+                    <button type="submit" class="btn btn-sm text-white align-self-end" style="background-color: #111827; border-color: #111827;">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
                 </div>
             </form>
 

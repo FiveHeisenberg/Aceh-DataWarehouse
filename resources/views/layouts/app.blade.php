@@ -226,8 +226,8 @@
                     </a>
                     <div class="collapse ms-4 mt-1 {{ request()->routeIs('dispenda.*') ? 'show' : '' }}" id="submenuDispenda" data-bs-parent="#sidebarMenu">
                         <a href="{{ route('dispenda.dashboard') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.dashboard') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Pendapatan</a>
-                        <a href="{{ route('dispenda.tagihan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.tagihan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data Tagihan</a>
-                        <a href="{{ route('dispenda.objek-pajak') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.objek-pajak') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Objek Pajak</a>
+                        <a href="{{ route('dispenda.kepatuhan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.kepatuhan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepatuhan Pajak</a>
+                        <a href="{{ route('dispenda.potensi-objek') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.potensi-objek') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Potensi Objek Pajak</a>
                     </div>
                 </div>
 
@@ -389,6 +389,8 @@
                 'penduduk.jumlah_penduduk': 'Jumlah Penduduk',
                 'penduduk.kartu_keluarga': 'Kartu Keluarga',
                 'dispenda.dashboard': 'Ringkasan Pendapatan',
+                'dispenda.kepatuhan': 'Kepatuhan Pajak',
+                'dispenda.potensi-objek': 'Potensi Objek Pajak',
                 'dispenda.tagihan': 'Data Tagihan',
                 'dispenda.objek-pajak': 'Objek Pajak',
             };

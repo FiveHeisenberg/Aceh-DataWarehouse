@@ -17,21 +17,33 @@ Route::middleware('auth')->prefix('Dispenda')->name('dispenda.')->group(function
     Route::get('/tren', [DispendaController::class, 'trenPendapatan'])
         ->name('tren');
 
-    Route::get('/tagihan', [DispendaController::class, 'dataTagihan'])
-        ->name('tagihan');
+    // KEPATUHAN & TUNGGAKAN PAJAK (baru) — alias lama /tagihan redirect ke sini
+    Route::get('/kepatuhan', [DispendaController::class, 'kepatuhanTunggakan'])
+        ->name('kepatuhan');
+    Route::get('/kepatuhan-export', [DispendaController::class, 'exportKepatuhan'])
+        ->name('kepatuhan.export');
 
+    // Alias lama (redirect ke route baru)
+    Route::get('/tagihan', function () {
+        return redirect()->route('dispenda.kepatuhan');
+    })->name('tagihan');
     Route::get('/tagihan-export', [DispendaController::class, 'exportTagihan'])
         ->name('tagihan.export');
-
     Route::get('/tagihan/{id}', [DispendaController::class, 'detailTagihan'])
         ->name('tagihan.detail');
 
-    Route::get('/objek-pajak', [DispendaController::class, 'objekPajak'])
-        ->name('objek-pajak');
+    // POTENSI & SEBARAN OBJEK PAJAK (baru) — alias lama /objek-pajak redirect ke sini
+    Route::get('/potensi-objek', [DispendaController::class, 'potensiObjekPajak'])
+        ->name('potensi-objek');
+    Route::get('/potensi-objek-export', [DispendaController::class, 'exportPotensiObjek'])
+        ->name('potensi-objek.export');
 
+    // Alias lama (redirect ke route baru)
+    Route::get('/objek-pajak', function () {
+        return redirect()->route('dispenda.potensi-objek');
+    })->name('objek-pajak');
     Route::get('/objek-pajak-export', [DispendaController::class, 'exportObjekPajak'])
         ->name('objek-pajak.export');
-
     Route::get('/objek-pajak/{id}', [DispendaController::class, 'detailObjekPajak'])
         ->name('objek-pajak.detail');
 
