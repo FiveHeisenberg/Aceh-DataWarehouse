@@ -252,6 +252,26 @@
                     </div>
                 </div>
 
+                <!-- Dinas Sosial -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuDinsos" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('dinsos.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuDinsos"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-people me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Dinas Sosial</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dinsos.*') ? 'show' : '' }}" id="submenuDinsos" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('dinsos.ringkasan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ringkasan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Sosial</a>
+                        <a href="{{ route('dinsos.ppks') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ppks') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data PPKS</a>
+                        <a href="{{ route('dinsos.bansos') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.bansos') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Program Bansos</a>
+                        <a href="{{ route('dinsos.rumah-tangga') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.rumah-tangga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rumah Tangga dan PSKS</a>
+                    </div>
+                </div>
+
                 <!-- Ekonomi Pangan -->
                 <div class="mb-1 sidebar-menu-item">
                     <a href="#submenuEkonomiPangan" data-bs-toggle="collapse" role="button"
