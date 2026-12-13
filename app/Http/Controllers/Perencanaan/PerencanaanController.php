@@ -141,6 +141,19 @@ class PerencanaanController extends Controller
         return 'Rp '.number_format($nilai, 0, ',', '.');
     }
 
+    /** Nama program ringkas untuk panel sempit (buang kata "Program" di depan). */
+    private function namaProgramPendek(?string $nama, int $max = 44): string
+    {
+        $teks = trim((string) $nama);
+        $teks = preg_replace('/^Program\s+/i', '', $teks) ?? $teks;
+
+        if (mb_strlen($teks) > $max) {
+            $teks = rtrim(mb_substr($teks, 0, $max - 1)).'…';
+        }
+
+        return $teks;
+    }
+
     /** Label predikat + warna badge dari skor 0–100 (skala peta). */
     private function predikatDariSkor(float $skor): array
     {
@@ -410,44 +423,90 @@ class PerencanaanController extends Controller
             $kegiatanBase->where('s.nama_skpa', $skpaFilter);
         }
 
+        // Catatan: dim_perencanaan_program & dim_perencanaan_kegiatan tidak punya
+        // kolom flag_anomali (kolom itu hanya ada di fact_perencanaan_realisasi),
+        // jadi filter TANPA_DUPLIKAT tidak bisa dipasang di sini. Kedua dim sudah
+        // unik per id_program/id_kegiatan: 14 program, 26 kegiatan, Rp 64,15 M.
         $totalProgram = (int) (clone $programBase)->count();
         $totalKegiatan = (int) (clone $kegiatanBase)->count();
         $totalPagu = (float) (clone $programBase)->sum('p.pagu_anggaran_program');
+        $totalPaguKegiatan = (float) (clone $kegiatanBase)->sum('k.pagu_anggaran_kegiatan');
+        $skpaPelaksana = (int) (clone $programBase)->distinct()->count('s.nama_skpa');
 
-        // Pagu terhambat: kegiatan berstatus Terkendala/Ditunda.
-        $paguTerhambat = (float) (clone $kegiatanBase)
-            ->whereIn('k.status_kegiatan', ['Terkendala', 'Ditunda'])
-            ->sum('k.pagu_anggaran_kegiatan');
+        // Anggaran dalam risiko: pagu kegiatan berstatus Terkendala.
+        $kegiatanRisiko = (clone $kegiatanBase)
+            ->where('k.status_kegiatan', 'Terkendala')
+            ->select('k.nama_kegiatan', 'k.pagu_anggaran_kegiatan', 's.nama_skpa')
+            ->get();
+
+        $paguRisiko = (float) $kegiatanRisiko->sum('pagu_anggaran_kegiatan');
+        $jmlRisiko = (int) $kegiatanRisiko->count();
+        $skpaRisiko = $kegiatanRisiko->pluck('nama_skpa')->unique()->values()->all();
+        $avgPaguKegiatan = $totalKegiatan > 0 ? $totalPaguKegiatan / $totalKegiatan : 0.0;
 
         $kpi = [
             'total_program' => $totalProgram,
             'total_kegiatan' => $totalKegiatan,
             'total_pagu' => $totalPagu,
             'total_pagu_label' => $this->rupiahRingkas($totalPagu),
-            'pagu_terhambat' => $paguTerhambat,
-            'pagu_terhambat_label' => $this->rupiahRingkas($paguTerhambat),
+            'skpa_pelaksana' => $skpaPelaksana,
+            'avg_pagu_kegiatan' => $avgPaguKegiatan,
+            'avg_pagu_kegiatan_label' => $this->rupiahRingkas($avgPaguKegiatan),
+            'pagu_risiko' => $paguRisiko,
+            'pagu_risiko_label' => $this->rupiahRingkas($paguRisiko),
+            'kegiatan_risiko' => $jmlRisiko,
+            'skpa_risiko' => $skpaRisiko,
             'tahun' => $tahun,
         ];
 
-        // ---- Alokasi pagu per SKPA (Miliar Rp) ----
-        $alokasiSkpa = (clone $programBase)
-            ->select('s.nama_skpa', DB::raw('SUM(p.pagu_anggaran_program) as pagu'))
-            ->groupBy('s.nama_skpa')
-            ->orderByDesc('pagu')
-            ->get()
-            ->map(fn ($r) => [
-                'nama' => (string) $r->nama_skpa,
-                'pagu' => (float) $r->pagu,
-                'miliar' => round((float) $r->pagu / 1_000_000_000, 2),
-            ])
+        // ---- Alokasi pagu per bidang urusan, dipecah per sumber dana ----
+        $sumberOrder = ['APBA', 'APBN', 'Non-APBA / Hibah'];
+        $bidangRaw = (clone $programBase)
+            ->select(
+                'p.bidang_urusan',
+                'p.sumber_dana',
+                DB::raw('COUNT(*) as jumlah'),
+                DB::raw('SUM(p.pagu_anggaran_program) as pagu')
+            )
+            ->groupBy('p.bidang_urusan', 'p.sumber_dana')
+            ->get();
+
+        $bidangMap = [];
+        foreach ($bidangRaw as $r) {
+            $label = (string) ($r->bidang_urusan ?: 'Lainnya');
+            if (! isset($bidangMap[$label])) {
+                $bidangMap[$label] = [
+                    'label' => $label,
+                    'jumlah' => 0,
+                    'total' => 0.0,
+                ] + array_fill_keys($sumberOrder, 0.0);
+            }
+
+            $sumber = (string) ($r->sumber_dana ?: 'Lainnya');
+            $pagu = (float) $r->pagu;
+            $bidangMap[$label]['jumlah'] += (int) $r->jumlah;
+            $bidangMap[$label]['total'] += $pagu;
+            if (in_array($sumber, $sumberOrder, true)) {
+                $bidangMap[$label][$sumber] += $pagu;
+            }
+        }
+
+        $alokasiBidang = collect($bidangMap)
+            ->sortByDesc('total')
             ->values()
+            ->map(function ($row) {
+                $row['total'] = (float) $row['total'];
+                $row['total_label'] = $this->rupiahRingkas($row['total']);
+
+                return $row;
+            })
             ->all();
 
         // ---- Komposisi sumber dana ----
         $warnaSumberDana = [
-            'APBA' => '#0D7A5F',
-            'APBN' => '#2F6FED',
-            'Non-APBA / Hibah' => '#F59E0B',
+            'APBA' => '#0E7C6B',
+            'APBN' => '#2563EB',
+            'Non-APBA / Hibah' => '#D97706',
         ];
 
         $sumberDana = (clone $programBase)
@@ -455,14 +514,43 @@ class PerencanaanController extends Controller
             ->groupBy('p.sumber_dana')
             ->orderByDesc('pagu')
             ->get()
-            ->map(fn ($r) => [
-                'label' => (string) ($r->sumber_dana ?: 'Lainnya'),
-                'jumlah' => (int) $r->jumlah,
-                'pagu' => (float) $r->pagu,
-                'warna' => $warnaSumberDana[$r->sumber_dana] ?? '#94a3b8',
-            ])
+            ->map(function ($r) use ($warnaSumberDana, $totalPagu) {
+                $pagu = (float) $r->pagu;
+                $pct = $totalPagu > 0 ? round($pagu / $totalPagu * 100, 1) : 0.0;
+
+                return [
+                    'label' => (string) ($r->sumber_dana ?: 'Lainnya'),
+                    'jumlah' => (int) $r->jumlah,
+                    'pagu' => $pagu,
+                    'pagu_label' => $this->rupiahRingkas($pagu),
+                    'pct' => $pct,
+                    'pct_label' => number_format($pct, 1, ',', '.').'%',
+                    'warna' => $warnaSumberDana[$r->sumber_dana] ?? '#64748b',
+                ];
+            })
             ->values()
             ->all();
+
+        // ---- Program dengan pagu terbesar & terkecil (panel ukuran kegiatan) ----
+        $programRows = (clone $programBase)
+            ->select('p.nama_program', 'p.pagu_anggaran_program')
+            ->get()
+            ->map(fn ($r) => [
+                'nama' => (string) $r->nama_program,
+                'pagu' => (float) $r->pagu_anggaran_program,
+            ]);
+
+        $programTerbesar = $programRows->sortByDesc('pagu')->first();
+        $programTerkecil = $programRows->sortBy('pagu')->first();
+
+        if ($programTerbesar) {
+            $programTerbesar['nama_pendek'] = $this->namaProgramPendek($programTerbesar['nama']);
+            $programTerbesar['pagu_label'] = $this->rupiahRingkas($programTerbesar['pagu']);
+        }
+        if ($programTerkecil) {
+            $programTerkecil['nama_pendek'] = $this->namaProgramPendek($programTerkecil['nama']);
+            $programTerkecil['pagu_label'] = $this->rupiahRingkas($programTerkecil['pagu']);
+        }
 
         // ---- Status pelaksanaan per SKPA (Stacked Bar data) ----
         $statusPerSkpa = (clone $kegiatanBase)
@@ -471,44 +559,60 @@ class PerencanaanController extends Controller
             ->get()
             ->groupBy('nama_skpa')
             ->map(function ($rows) {
-                $result = ['skpa' => $rows[0]->nama_skpa];
+                $result = ['skpa' => (string) $rows[0]->nama_skpa];
+                $total = 0;
                 foreach (['Berjalan', 'Terkendala', 'Belum Mulai'] as $st) {
                     $row = $rows->where('status_kegiatan', $st)->first();
-                    $result[$st] = $row ? (int) $row->jumlah : 0;
+                    $jumlah = $row ? (int) $row->jumlah : 0;
+                    $result[$st] = $jumlah;
+                    $total += $jumlah;
                 }
+                $result['total'] = $total;
 
                 return $result;
             })
+            ->sortByDesc('total')
             ->values()
             ->all();
 
-        // ---- Distribusi pagu per Bidang Urusan (Donut data) ----
-        $bidangUrusan = (clone $programBase)
-            ->select('p.bidang_urusan', DB::raw('COUNT(*) as jumlah'), DB::raw('SUM(p.pagu_anggaran_program) as pagu'))
-            ->groupBy('p.bidang_urusan')
+        $statusTotals = [];
+        foreach (['Berjalan', 'Terkendala', 'Belum Mulai'] as $st) {
+            $statusTotals[$st] = (int) collect($statusPerSkpa)->sum($st);
+        }
+
+        // ---- Sebaran lokasi: Top 8 kabupaten/kota dengan kegiatan terbanyak ----
+        $topWilayah = (clone $kegiatanBase)
+            ->leftJoin('dwh.dim_perencanaan_wilayah as w', 'w.wilayah_key', '=', 'k.wilayah_key')
+            ->select(
+                'w.nama_kabupaten_kota',
+                DB::raw('COUNT(*) as jumlah'),
+                DB::raw('SUM(k.pagu_anggaran_kegiatan) as pagu')
+            )
+            ->groupBy('w.nama_kabupaten_kota')
+            ->orderByDesc('jumlah')
             ->orderByDesc('pagu')
+            ->limit(8)
             ->get()
             ->map(function ($r) {
-                $label = (string) ($r->bidang_urusan ?: 'Lainnya');
-                $colors = [
-                    'Pendidikan' => '#0D7A5F',
-                    'Kesehatan' => '#E06D53',
-                    'Pekerjaan Umum' => '#2F6FED',
-                    'Pertanian' => '#F59E0B',
-                    'Perhubungan' => '#7E22CE',
-                    'Sosial' => '#0EA5E9',
-                    'Lingkungan' => '#10B981',
-                ];
+                $nama = (string) ($r->nama_kabupaten_kota ?: 'Tidak diketahui');
+                $pagu = (float) $r->pagu;
 
                 return [
-                    'label' => $label,
-                    'jumlah' => (int) $r->jumlah,
-                    'pagu' => (float) $r->pagu,
-                    'warna' => $colors[$label] ?? '#94a3b8',
+                    'nama' => $nama,
+                    'label' => str_replace(['Kabupaten ', 'Kota '], ['Kab. ', ''], $nama),
+                    'kegiatan' => (int) $r->jumlah,
+                    'pagu' => $pagu,
+                    'pagu_label' => $this->rupiahRingkas($pagu),
                 ];
             })
             ->values()
             ->all();
+
+        $topWilayahPagu = (float) collect($topWilayah)->sum('pagu');
+        $totalWilayah = (int) (clone $kegiatanBase)
+            ->leftJoin('dwh.dim_perencanaan_wilayah as w', 'w.wilayah_key', '=', 'k.wilayah_key')
+            ->distinct()
+            ->count('w.nama_kabupaten_kota');
 
         // ---- Matriks monitoring program & kegiatan (still available for export/modal) ----
         $monitoringRows = (clone $kegiatanBase)
@@ -548,21 +652,91 @@ class PerencanaanController extends Controller
             ->values()
             ->all();
 
-        // ---- Banner rekomendasi ----
-        $terbesar = $alokasiSkpa[0] ?? null;
-        $jmlTerkendala = (int) collect($monitoringRows)->whereIn('status', ['Terkendala', 'Ditunda'])->count();
-        $rekomendasiKebijakan = sprintf(
-            'Alokasi pagu terbesar berada pada %s (%s). %d kegiatan berstatus terkendala/ditunda dengan pagu %s — kunci penyelesaiannya pada percepatan kontrak dan verifikasi progres sebelum triwulan IV.',
-            $terbesar['nama'] ?? '-',
-            $this->rupiahRingkas((float) ($terbesar['pagu'] ?? 0)),
-            $jmlTerkendala,
-            $this->rupiahRingkas($paguTerhambat)
-        );
+        // ---- Portofolio per SKPA (tabel penutup) ----
+        $aggProgram = (clone $programBase)
+            ->select(
+                's.nama_skpa',
+                DB::raw('MAX(s.bidang_urusan) as bidang'),
+                DB::raw('COUNT(*) as jumlah_program'),
+                DB::raw('SUM(p.pagu_anggaran_program) as total_pagu')
+            )
+            ->groupBy('s.nama_skpa')
+            ->get()
+            ->keyBy('nama_skpa');
+
+        $aggKegiatan = (clone $kegiatanBase)
+            ->select('s.nama_skpa', DB::raw('COUNT(*) as jumlah_kegiatan'))
+            ->groupBy('s.nama_skpa')
+            ->get()
+            ->keyBy('nama_skpa');
+
+        $sumberPerSkpa = (clone $programBase)
+            ->select(
+                's.nama_skpa',
+                'p.sumber_dana',
+                DB::raw('COUNT(*) as jumlah'),
+                DB::raw('SUM(p.pagu_anggaran_program) as pagu')
+            )
+            ->groupBy('s.nama_skpa', 'p.sumber_dana')
+            ->get()
+            ->groupBy('nama_skpa');
+
+        $statusMap = collect($statusPerSkpa)->keyBy('skpa');
+
+        $portfolioSkpa = $aggProgram
+            ->map(function ($agg, $nama) use ($aggKegiatan, $sumberPerSkpa, $statusMap) {
+                $total = (float) $agg->total_pagu;
+
+                $dominan = $sumberPerSkpa->get($nama, collect())->sortByDesc('pagu')->first();
+                $dominanLabel = $dominan ? (string) ($dominan->sumber_dana ?: 'Lainnya') : '-';
+                $dominanPct = $dominan && $total > 0 ? round((float) $dominan->pagu / $total * 100, 1) : 0.0;
+
+                $jmlKegiatan = (int) ($aggKegiatan->get($nama)->jumlah_kegiatan ?? 0);
+                $status = $statusMap->get($nama, []);
+                $berjalan = (int) ($status['Berjalan'] ?? 0);
+                $terkendala = (int) ($status['Terkendala'] ?? 0);
+                $belum = (int) ($status['Belum Mulai'] ?? 0);
+
+                if ($jmlKegiatan > 0 && $berjalan === $jmlKegiatan) {
+                    $statusLabel = '100% Berjalan';
+                    $statusTone = 'green';
+                } elseif ($terkendala > 0) {
+                    $statusLabel = (int) round($terkendala / max(1, $jmlKegiatan) * 100).'% Terkendala';
+                    $statusTone = 'coral';
+                } elseif ($belum > 0) {
+                    $statusLabel = (int) round($belum / max(1, $jmlKegiatan) * 100).'% Belum Mulai';
+                    $statusTone = 'amber';
+                } else {
+                    $statusLabel = 'Belum ada kegiatan';
+                    $statusTone = 'slate';
+                }
+
+                return [
+                    'nama' => (string) $nama,
+                    'bidang' => (string) ($agg->bidang ?: '-'),
+                    'jumlah_program' => (int) $agg->jumlah_program,
+                    'jumlah_kegiatan' => $jmlKegiatan,
+                    'total_pagu' => $total,
+                    'total_pagu_label' => $this->rupiahRingkas($total),
+                    'sumber_dana' => $dominanLabel,
+                    'sumber_pct' => $dominanPct,
+                    'sumber_label' => $dominanLabel === '-'
+                        ? '-'
+                        : $dominanLabel.' ('.number_format($dominanPct, 1, ',', '.').'%)',
+                    'status_label' => $statusLabel,
+                    'status_tone' => $statusTone,
+                    'ada_kendala' => $terkendala > 0,
+                ];
+            })
+            ->sortByDesc('total_pagu')
+            ->values()
+            ->all();
 
         return view('Perencanaan.program-kegiatan', compact(
             'tahunList', 'tahun', 'skpaList', 'skpaFilter',
-            'kpi', 'alokasiSkpa', 'sumberDana', 'monitoringRows', 'rekomendasiKebijakan',
-            'statusPerSkpa', 'bidangUrusan'
+            'kpi', 'alokasiBidang', 'sumberDana', 'monitoringRows',
+            'statusPerSkpa', 'statusTotals', 'topWilayah', 'topWilayahPagu', 'totalWilayah',
+            'portfolioSkpa', 'programTerbesar', 'programTerkecil'
         ));
     }
 

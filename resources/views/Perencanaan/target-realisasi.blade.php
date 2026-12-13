@@ -45,39 +45,30 @@
         {{-- KPI Row --}}
         <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Total Realisasi Anggaran</div>
-                        <div class="kpi-value">{{ $kpi['total_realisasi_label'] }}</div>
-                        <div class="kpi-sub">Serapan {{ number_format($kpi['serapan_pagu'], 2, ',', '.') }}% dari pagu program</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#e6f4ef;color:#0d7a5f;"><i class="bi bi-cash"></i></span>
+                <div class="prc-kpi">
+                    <div class="kpi-label">Total Realisasi Anggaran</div>
+                    <div class="kpi-value">{{ $kpi['total_realisasi_label'] }}</div>
+                    <div class="kpi-sub">Serapan {{ number_format($kpi['serapan_pagu'], 2, ',', '.') }}% dari pagu program</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label d-flex align-items-center gap-2">
-                            Rata-Rata Capaian Fisik
-                            <span class="fw-bold" style="font-size:.75rem; color: {{ $kpi['delta_fisik'] >= 0 ? '#0d7a5f' : '#c0503b' }};"
-                                  title="Selisih capaian fisik terhadap serapan anggaran">
-                                {{ $kpi['delta_fisik'] >= 0 ? '+' : '' }}{{ number_format($kpi['delta_fisik'], 2, ',', '.') }}% vs serapan
-                            </span>
-                        </div>
-                        <div class="kpi-value">{{ number_format($kpi['avg_fisik'], 1, ',', '.') }}%</div>
-                        <div class="kpi-sub">Serapan anggaran rata-rata {{ number_format($kpi['avg_serapan'], 1, ',', '.') }}%</div>
+                <div class="prc-kpi">
+                    <div class="kpi-label d-flex align-items-center gap-2">
+                        Rata-Rata Capaian Fisik
+                        <span class="fw-bold" style="font-size:.75rem; color: {{ $kpi['delta_fisik'] >= 0 ? '#0d7a5f' : '#c0503b' }};"
+                              title="Selisih capaian fisik terhadap serapan anggaran">
+                            {{ $kpi['delta_fisik'] >= 0 ? '+' : '' }}{{ number_format($kpi['delta_fisik'], 2, ',', '.') }}% vs serapan
+                        </span>
                     </div>
-                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-bar-chart-line"></i></span>
+                    <div class="kpi-value">{{ number_format($kpi['avg_fisik'], 1, ',', '.') }}%</div>
+                    <div class="kpi-sub">Serapan anggaran rata-rata {{ number_format($kpi['avg_serapan'], 1, ',', '.') }}%</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="prc-kpi d-flex justify-content-between align-items-start" style="border-left:4px solid #e06d53;">
-                    <div>
-                        <div class="kpi-label">Anomali &amp; Kendala Lapangan</div>
-                        <div class="kpi-value" style="color:#c0503b;">{{ $kpi['jml_anomali'] + $kpi['jml_kendala'] }} <span style="font-size:.8rem;color:#94a3b8;">catatan kritis</span></div>
-                        <div class="kpi-sub">{{ $kpi['jml_anomali'] }} anomali pelaporan &middot; {{ $kpi['jml_kendala'] }} kendala lapangan {{ $tahun }}</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#fdece8;color:#c0503b;"><i class="bi bi-exclamation-triangle"></i></span>
+                <div class="prc-kpi">
+                    <div class="kpi-label">Anomali & Kendala Lapangan</div>
+                    <div class="kpi-value" style="color:#c0503b;">{{ $kpi['jml_anomali'] + $kpi['jml_kendala'] }} <span style="font-size:.8rem;color:#94a3b8;">catatan kritis</span></div>
+                    <div class="kpi-sub">{{ $kpi['jml_anomali'] }} anomali pelaporan &middot; {{ $kpi['jml_kendala'] }} kendala lapangan {{ $tahun }}</div>
                 </div>
             </div>
         </div>

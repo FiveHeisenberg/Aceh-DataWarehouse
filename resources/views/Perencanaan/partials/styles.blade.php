@@ -283,6 +283,19 @@
         color: #475569;
     }
 
+    /* Portfolio table additions */
+    .prc-rekap-table thead th {
+        background: #f8fafc;
+        border-bottom: 1px solid #e9edf1;
+        color: #64748b;
+        font-size: .66rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        padding: 8px 10px;
+        white-space: nowrap;
+    }
+
     .prc-kpi .kpi-label {
         font-size: .72rem;
         font-weight: 600;
@@ -302,16 +315,6 @@
         font-size: .72rem;
         color: #64748b;
         margin-top: .15rem;
-    }
-
-    .prc-kpi .kpi-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: .5rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
     }
 
     .prc-chart {

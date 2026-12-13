@@ -83,46 +83,34 @@
         {{-- KPI Row --}}
         <div class="row g-3 mb-3">
             <div class="col-md-3">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Total Pagu Perencanaan</div>
-                        <div class="kpi-value">{{ $kpi['total_pagu_label'] }}</div>
-                        <div class="kpi-sub">Pagu program tahun {{ $kpi['tahun'] }}</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#ECFDF5;color:#0E7C6B;"><i class="bi bi-currency-dollar"></i></span>
+                <div class="prc-kpi">
+                    <div class="kpi-label">Total Pagu Perencanaan</div>
+                    <div class="kpi-value">{{ $kpi['total_pagu_label'] }}</div>
+                    <div class="kpi-sub">Pagu program tahun {{ $kpi['tahun'] }}</div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">
-                            Rata-Rata Skor Kinerja
-                            <span class="prc-badge" style="background:{{ $kpi['predikat_bg'] }}; color:{{ $kpi['predikat_color'] }};">{{ $kpi['predikat'] }}</span>
-                        </div>
-                        <div class="kpi-value">{{ number_format($kpi['avg_skor'], 2, ',', '.') }} <span class="fs-6 fw-semibold text-muted">poin</span></div>
-                        <div class="kpi-sub">Skala 0&ndash;100 &middot; predikat {{ $kpi['predikat'] }}</div>
+                <div class="prc-kpi">
+                    <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">
+                        Rata-Rata Skor Kinerja
+                        <span class="prc-badge" style="background:{{ $kpi['predikat_bg'] }}; color:{{ $kpi['predikat_color'] }};">{{ $kpi['predikat'] }}</span>
                     </div>
-                    <span class="kpi-icon" style="background:#F1F5F9;color:#475569;"><i class="bi bi-graph-up"></i></span>
+                    <div class="kpi-value">{{ number_format($kpi['avg_skor'], 2, ',', '.') }} <span class="fs-6 fw-semibold text-muted">poin</span></div>
+                    <div class="kpi-sub">Skala 0&ndash;100 &middot; predikat {{ $kpi['predikat'] }}</div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Status Tindak Lanjut</div>
-                        <div class="kpi-value">{{ $kpi['perlu_tindak'] }} <span class="fs-6 fw-semibold text-muted">evaluasi</span></div>
-                        <div class="kpi-sub">{{ $kpi['detail_tindak'] }}</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#ECFDF5;color:#0E7C6B;"><i class="bi bi-flag"></i></span>
+                <div class="prc-kpi">
+                    <div class="kpi-label">Status Tindak Lanjut</div>
+                    <div class="kpi-value">{{ $kpi['perlu_tindak'] }} <span class="fs-6 fw-semibold text-muted">evaluasi</span></div>
+                    <div class="kpi-sub">{{ $kpi['detail_tindak'] }}</div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="prc-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Capaian Fisik &amp; Serapan</div>
-                        <div class="kpi-value">{{ number_format($kpi['avg_fisik'], 1, ',', '.') }}% / {{ number_format($kpi['avg_serapan'], 1, ',', '.') }}%</div>
-                        <div class="kpi-sub">Rata-rata realisasi fisik dan serapan anggaran</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#F1F5F9;color:#475569;"><i class="bi bi-speedometer2"></i></span>
+                <div class="prc-kpi">
+                    <div class="kpi-label">Capaian Fisik &amp; Serapan</div>
+                    <div class="kpi-value">{{ number_format($kpi['avg_fisik'], 1, ',', '.') }}% / {{ number_format($kpi['avg_serapan'], 1, ',', '.') }}%</div>
+                    <div class="kpi-sub">Rata-rata realisasi fisik dan serapan anggaran</div>
                 </div>
             </div>
         </div>
