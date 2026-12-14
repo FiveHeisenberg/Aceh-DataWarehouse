@@ -270,6 +270,27 @@
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
                     </div>
                 </div>
+
+                <!-- Ketangguhan Bencana -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuBencana" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('ketangguhan-bencana.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuBencana"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded {{ request()->routeIs('ketangguhan-bencana.*') ? 'active' : '' }}" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-shield-fill-check me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Ketangguhan Bencana</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('ketangguhan-bencana.*') ? 'show' : '' }}" id="submenuBencana" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('ketangguhan-bencana.overview') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ketangguhan-bencana.overview') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Overview Bencana</a>
+                        <a href="{{ route('ketangguhan-bencana.kejadian-dampak') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ketangguhan-bencana.kejadian-dampak') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kejadian &amp; Dampak</a>
+                        <a href="{{ route('ketangguhan-bencana.distribusi-bantuan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ketangguhan-bencana.distribusi-bantuan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Distribusi Bantuan</a>
+                        <a href="{{ route('ketangguhan-bencana.rehabilitasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ketangguhan-bencana.rehabilitasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rehabilitasi</a>
+                        <a href="{{ route('ketangguhan-bencana.rekonstruksi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ketangguhan-bencana.rekonstruksi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rekonstruksi</a>
+                    </div>
+                </div>
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->

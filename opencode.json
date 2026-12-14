@@ -1,0 +1,17 @@
+
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figcraft": {
+        "type": "local",
+        "command": [
+          "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+          "mcp",
+          "--attach",
+          "7979"
+        ]
+      }
+    }
+  }
+}

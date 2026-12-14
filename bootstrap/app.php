@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/pendapatan_daerah/web.php',
             __DIR__.'/../routes/Kesehatan/web.php',
             __DIR__.'/../routes/Ekonomi-Pangan/web.php',
+            __DIR__.'/../routes/Ketangguhan-Bencana/web.php',
 
             // ðŸ“Œ NANTI TAMBAHKAN MODUL LAIN DI SINI (WEB)
             // __DIR__.'/../routes/sosial/web.php',

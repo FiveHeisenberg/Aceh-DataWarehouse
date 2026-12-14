@@ -21,7 +21,9 @@
 /vendor
 /plans
 /db
-PROJECT_CONTEXT.md
+context.md
+token
+j.md
 Homestead.json
 Homestead.yaml
 Thumbs.db
