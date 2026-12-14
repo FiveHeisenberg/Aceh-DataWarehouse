@@ -14,173 +14,197 @@ class KetangguhanBencanaController extends Controller
         $this->query = $query;
     }
 
+    private function quality(string ...$tables): array
+    {
+        return array_map(function ($table) {
+            $stats = $this->query->queryBuilder()->table('dwh.'.$table)
+                ->selectRaw('MAX(waktu_load) latest, COUNT(*) total')->first();
+
+            return [
+                'sumber' => 'dwh.'.$table,
+                'etl' => $stats->latest ? date('d M Y H:i', strtotime($stats->latest)) : '—',
+                'status' => $stats->total ? 'Tersedia' : 'Kosong',
+                'tone' => $stats->total ? 'done' : 'partial',
+                'kelengkapan' => $stats->total.' baris',
+                'dampak' => $stats->total ? 'Digunakan dalam perhitungan' : 'Data kosong',
+            ];
+        }, $tables);
+    }
+
+    private function position(string $table = 'dim_bencana'): string
+    {
+        $date = $this->query->queryBuilder()->table('dwh.'.$table)->max('waktu_load');
+
+        return $date ? date('d M Y', strtotime($date)) : '—';
+    }
+
+    private function timeline(array $event, array $aid, array $rehab, array $recon): array
+    {
+        $start = substr($event['tanggal'], 0, 10);
+        $dates = [
+            'Kejadian' => $start,
+            'Bantuan pertama' => collect($aid)->min('tanggal'),
+            'Mulai rehabilitasi' => collect($rehab)->min('tanggal_mulai'),
+            'Mulai rekonstruksi' => collect($recon)->min('tanggal_mulai'),
+        ];
+        $steps = [];
+        $cutoff = $this->query->queryBuilder()->table('dwh.dim_bencana')->max('waktu_load');
+        asort($dates);
+        foreach (array_filter($dates) as $label => $date) {
+            $days = date_diff(date_create($start), date_create(substr($date, 0, 10)))->format('%R%a');
+            $steps[] = [
+                'label' => $label.($date > $cutoff ? ' (rencana)' : ''),
+                'tanggal' => date('d M Y', strtotime($date)),
+                'jeda' => $label === 'Kejadian' ? '—' : $days.' hari',
+            ];
+        }
+
+        return $steps;
+    }
+
+    private function recovery(): array
+    {
+        $events = collect($this->query->daftarKejadian());
+        $rehab = collect($this->query->tableRows('fact_rehabilitasi'))->groupBy('bencana_key');
+        $recon = collect($this->query->tableRows('fact_rekonstruksi'))->groupBy('bencana_key');
+        $damage = $this->query->kerusakanPerKejadian($events->pluck('bencana_key')->all());
+        $years = [];
+        $ratios = [];
+        foreach ($events->groupBy(fn ($e) => substr($e['tanggal'], 0, 4))->sortKeys() as $year => $group) {
+            $keys = $group->pluck('bencana_key')->all();
+            $activities = $rehab->only($keys)->collapse();
+            $projects = $recon->only($keys)->collapse();
+            $finished = $projects->where('status_proyek', 'selesai');
+            $dated = $finished->whereNotNull('tanggal_target_selesai')->whereNotNull('tanggal_selesai_aktual');
+            $years[$year] = [
+                'rehab' => $activities->count() ? 100 * $activities->where('status_pelaksanaan', 'selesai')->count() / $activities->count() : null,
+                'progress' => $activities->avg('persentase_penyelesaian'),
+                'recon' => $projects->count() ? 100 * $finished->count() / $projects->count() : null,
+                'timely' => $dated->count() ? 100 * $dated->filter(fn ($r) => $r['tanggal_selesai_aktual'] <= $r['tanggal_target_selesai'])->count() / $dated->count() : null,
+            ];
+        }
+        foreach ($events as $event) {
+            $key = $event['bencana_key'];
+            $loss = $damage[$key]['kerugian'] ?? null;
+            $budgets = collect($rehab->get($key))->merge($recon->get($key, []))->pluck('anggaran_rupiah')->filter(fn ($v) => $v !== null);
+            if ($loss > 0 && $budgets->isNotEmpty()) {
+                $ratios[ucfirst($event['jenis']).' · '.$event['wilayah'].' · '.$event['id']] = 100 * $budgets->sum() / $loss;
+            }
+        }
+        arsort($ratios);
+
+        return compact('years', 'ratios');
+    }
+
+    private function previous(array $values): array
+    {
+        return array_merge(array_fill(0, 4, null), array_slice($values, 0, -4));
+    }
+
+    private function quarters(array $years): array
+    {
+        $labels = [];
+        foreach (range(min($years), max($years)) as $year) {
+            foreach (range(1, 4) as $quarter) {
+                $labels[] = "Q{$quarter} ".substr($year, -2);
+            }
+        }
+
+        return $labels;
+    }
+
+    private function indicators(array $events, array $victims, array $damage, array $years, bool $overview): array
+    {
+        $totals = array_fill_keys($years, array_fill_keys(['events', 'emergency', 'deaths', 'displaced', 'units', 'loss', 'budget'], 0));
+        $eventYears = [];
+        foreach ($events as $event) {
+            $key = $event['bencana_key'];
+            $year = $eventYears[$key] = $event['tahun'];
+            $totals[$year]['events']++;
+            $totals[$year]['emergency'] += (int) ($event['status'] === 'tanggap darurat');
+            $totals[$year]['deaths'] += $victims[$key]['meninggal'] ?? 0;
+            $totals[$year]['displaced'] += $victims[$key]['mengungsi'] ?? 0;
+            $totals[$year]['units'] += $damage[$key]['unit'] ?? 0;
+            $totals[$year]['loss'] += $damage[$key]['kerugian'] ?? 0;
+        }
+        if ($overview) {
+            foreach (['fact_rehabilitasi', 'fact_rekonstruksi'] as $table) {
+                foreach ($this->query->tableRows($table) as $row) {
+                    $totals[$eventYears[$row['bencana_key']]]['budget'] += $row['anggaran_rupiah'];
+                }
+            }
+        }
+        $labels = [
+            'events' => ['Kejadian', 'bi-calendar-event'],
+            'emergency' => ['Tanggap Darurat', 'bi-exclamation-triangle'],
+            'deaths' => ['Korban Meninggal', 'bi-person-dash'],
+            'displaced' => ['Korban Mengungsi', 'bi-people'],
+            'units' => ['Unit Objek Rusak', 'bi-buildings'],
+            'loss' => ['Estimasi Kerugian', 'bi-cash-stack'],
+            'budget' => ['Anggaran Pemulihan', 'bi-wallet2'],
+        ];
+        $kpis = $comparison = [];
+        $last = max($years);
+        foreach ($labels as $key => [$label, $icon]) {
+            if (! $overview && in_array($key, ['emergency', 'displaced', 'budget'])) {
+                continue;
+            }
+            $format = static function ($value) use ($key) {
+                if (in_array($key, ['loss', 'budget'])) {
+                    return $value >= 1e9 ? 'Rp '.number_format($value / 1e9, 1, ',', '.').' M' : 'Rp '.number_format($value, 0, ',', '.');
+                }
+
+                return number_format($value, 0, ',', '.');
+            };
+            $values = array_column($totals, $key);
+            $prior = $totals[$last - 1][$key] ?? 0;
+            $delta = $prior ? round(100 * ($totals[$last][$key] - $prior) / $prior) : null;
+            $tone = $delta > 0 ? 'up' : ($delta < 0 ? 'down' : 'flat');
+            $selisih = $delta === null ? '—' : abs($delta).'%';
+            if ($key !== 'emergency') {
+                $comparison[] = compact('tone', 'selisih') + ['indikator' => $label, 'values' => array_map($format, $values)];
+            }
+            if ($key !== 'budget') {
+                $kpis[] = compact('label', 'icon') + [
+                    'value' => $format(array_sum($values)), 'unit' => count($years) === 1 ? 'Tahun '.$last : 'Seluruh periode',
+                    'tone' => 'flat', 'delta' => '', 'note' => '',
+                ];
+            }
+        }
+        $lossBudgetChart = ['labels' => $years, 'series' => []];
+        foreach (['loss' => '#2f4b78', 'budget' => '#3f8fb0'] as $key => $color) {
+            $lossBudgetChart['series'][] = [
+                'name' => $labels[$key][0], 'color' => $color,
+                'data' => array_map(fn ($row) => round($row[$key] / 1e9, 3), array_values($totals)),
+            ];
+        }
+
+        return compact('kpis', 'comparison', 'lossBudgetChart');
+    }
+
     public function overview()
     {
-        $tahunAktif = 2026;
-        $tahunList = [2024, 2025, 2026];
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('dim_bencana')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Overview Bencana']);
+        }
 
-        // Data dari server
-        $kejadianPerTahun = $this->query->kejadianPerTahun($tahunList);
-        $korbanMeninggal = $this->query->korbanMeninggalPerTahun($tahunList);
-        $korbanMengungsi = $this->query->korbanMengungsiPerTahun($tahunList);
-        $unitRusak = $this->query->unitKerusakanPerTahun($tahunList);
-        $kerugian = $this->query->estimasiKerugianPerTahun($tahunList);
-        $statusTanggap = $this->query->statusTanggap($tahunAktif);
-        $kejadianPerWilayah = $this->query->kejadianPerWilayah($tahunAktif);
         $daftarKejadian = $this->query->daftarKejadian();
-
-        // Agregat bantuan/rehab/rekon
         $bencanaKeys = array_column($daftarKejadian, 'bencana_key');
         $korbanMap = $this->query->korbanPerKejadian($bencanaKeys);
         $kerusakanMap = $this->query->kerusakanPerKejadian($bencanaKeys);
         $bantuanMap = $this->query->bantuanPerKejadian($bencanaKeys);
-
-        $anggaranRehab = $this->query->anggaranRehabilitasiPerTahun($tahunList);
-        $anggaranRekon = $this->query->anggaranRekonstruksiPerTahun($tahunList);
-
-        // Helper untuk format rupiah
-        $formatRp = function ($nilai) {
-            if ($nilai >= 1e9) {
-                return 'Rp '.number_format($nilai / 1e9, 1, ',', '.').' M';
-            }
-            if ($nilai >= 1e6) {
-                return 'Rp '.number_format($nilai / 1e6, 1, ',', '.').' Jt';
-            }
-
-            return 'Rp '.number_format($nilai, 0, ',', '.');
-        };
-
-        $formatAngka = function ($nilai) {
-            if ($nilai >= 1000) {
-                return number_format($nilai, 0, ',', '.');
-            }
-
-            return (string) $nilai;
-        };
-
-        $hitungDelta = function ($sekarang, $sebelum) {
-            if ($sebelum == 0) {
-                return $sekarang > 0 ? '+100%' : '0%';
-            }
-            $pct = round((($sekarang - $sebelum) / $sebelum) * 100);
-
-            return ($pct >= 0 ? '+' : '').$pct.'%';
-        };
-
-        $toneFromDelta = function ($delta) {
-            if (strpos($delta, '+') === 0) {
-                return 'up';
-            }
-            if (strpos($delta, '-') === 0 || strpos($delta, '▼') === 0) {
-                return 'down';
-            }
-
-            return 'flat';
-        };
-        // KPI
-        $kejadian2026 = $kejadianPerTahun[2026] ?? 0;
-        $kejadian2025 = $kejadianPerTahun[2025] ?? 0;
-        $deltaKejadian = $hitungDelta($kejadian2026, $kejadian2025);
-
-        $meninggal2026 = $korbanMeninggal[2026] ?? 0;
-        $meninggal2025 = $korbanMeninggal[2025] ?? 0;
-        $deltaMeninggal = $hitungDelta($meninggal2026, $meninggal2025);
-
-        $mengungsi2026 = $korbanMengungsi[2026] ?? 0;
-        $mengungsi2025 = $korbanMengungsi[2025] ?? 0;
-        $deltaMengungsi = $hitungDelta($mengungsi2026, $mengungsi2025);
-
-        $rusak2026 = $unitRusak[2026] ?? 0;
-        $rusak2025 = $unitRusak[2025] ?? 0;
-        $deltaRusak = $hitungDelta($rusak2026, $rusak2025);
-
-        $kerugian2026 = $kerugian[2026] ?? 0;
-        $kerugian2025 = $kerugian[2025] ?? 0;
-        $deltaKerugian = $hitungDelta($kerugian2026, $kerugian2025);
-
-        $tanggapDarurat = $statusTanggap['tanggap darurat'] ?? 0;
-
-        $filters = [
-            'periode' => 'Tahun 2026',
-            'bandingkan' => 'Tahun 2025',
-            'posisi' => date('d M Y').' (terbaru)',
-            'wilayah' => 'Semua wilayah',
-        ];
-
-        $statusChips = [
-            ['label' => 'Data dari server dwh (data nyata)', 'tone' => 'muted'],
-            ['label' => 'Diperbarui: '.date('d M Y H:i'), 'tone' => 'muted'],
-            ['label' => 'Wilayah: 23 kabupaten/kota Aceh', 'tone' => 'muted'],
-        ];
-
-        $kpis = [
-            [
-                'label' => 'Kejadian',
-                'value' => (string) $kejadian2026,
-                'unit' => 'Tahun 2026',
-                'sub' => 'Tahun 2026',
-                'delta' => $deltaKejadian,
-                'tone' => $toneFromDelta($deltaKejadian),
-                'note' => '2025: '.$kejadian2025,
-                'icon' => 'bi-calendar-event',
-            ],
-            [
-                'label' => 'Tanggap Darurat',
-                'value' => (string) $tanggapDarurat,
-                'unit' => 'posisi data terakhir',
-                'sub' => 'status saat ini',
-                'delta' => '',
-                'tone' => 'flat',
-                'note' => '',
-                'icon' => 'bi-exclamation-triangle',
-            ],
-            [
-                'label' => 'Korban Meninggal',
-                'value' => $formatAngka($meninggal2026),
-                'unit' => 'jiwa · 2026',
-                'sub' => 'akumulasi tahun berjalan',
-                'delta' => $deltaMeninggal,
-                'tone' => $toneFromDelta($deltaMeninggal),
-                'note' => '2025: '.$meninggal2025,
-                'icon' => 'bi-person-dash',
-            ],
-            [
-                'label' => 'Korban Mengungsi',
-                'value' => $formatAngka($mengungsi2026),
-                'unit' => 'jiwa · 2026',
-                'sub' => 'akumulasi tahun berjalan',
-                'delta' => $deltaMengungsi,
-                'tone' => $toneFromDelta($deltaMengungsi),
-                'note' => '2025: '.$formatAngka($mengungsi2025),
-                'icon' => 'bi-people',
-            ],
-            [
-                'label' => 'Unit Objek Rusak',
-                'value' => $formatAngka($rusak2026),
-                'unit' => 'unit · 2026',
-                'sub' => 'jumlah unit kerusakan tercatat',
-                'delta' => $deltaRusak,
-                'tone' => $toneFromDelta($deltaRusak),
-                'note' => '2025: '.$formatAngka($rusak2025),
-                'icon' => 'bi-buildings',
-            ],
-            [
-                'label' => 'Estimasi Kerugian',
-                'value' => $formatRp($kerugian2026),
-                'unit' => 'nilai tercatat · 2026',
-                'sub' => 'bukan realisasi belanja',
-                'delta' => $deltaKerugian,
-                'tone' => $toneFromDelta($deltaKerugian),
-                'note' => '2025: '.$formatRp($kerugian2025),
-                'icon' => 'bi-cash-stack',
-            ],
-        ];
+        ['kpis' => $kpis, 'comparison' => $comparison, 'lossBudgetChart' => $lossBudgetChart] =
+            $this->indicators($daftarKejadian, $korbanMap, $kerusakanMap, $filters['years'], true);
 
         // Peta wilayah (agregat kejadian per kabupaten/kota)
-        $mapEvents = $kejadianPerWilayah;
+        $mapEvents = [];
+        $mapLoss = [];
         $mapValues = [];
         foreach ($this->query->wilayahSummary() as $row) {
-            $mapValues[$row['nama']] = $row['meninggal'] + $row['mengungsi'];
+            $mapEvents[$row['nama']] = $row['kejadian'];
+            $mapLoss[$row['nama']] = $row['kerugian'];
+            $mapValues[$row['nama']] = $row['meninggal'];
         }
 
         // Ranking wilayah tertinggi
@@ -189,42 +213,20 @@ class KetangguhanBencanaController extends Controller
             return ['nama' => $nama, 'value' => $value];
         }, array_keys($mapValues), $mapValues), 0, 5);
 
-        // Tabel perbandingan tahunan
-        $anggaran2024 = ($anggaranRehab[2024] ?? 0) + ($anggaranRekon[2024] ?? 0);
-        $anggaran2025 = ($anggaranRehab[2025] ?? 0) + ($anggaranRekon[2025] ?? 0);
-        $anggaran2026 = ($anggaranRehab[2026] ?? 0) + ($anggaranRekon[2026] ?? 0);
-
-        $comparison = [
-            ['indikator' => 'Kejadian', 'y2024' => (string) ($kejadianPerTahun[2024] ?? 0), 'y2025' => (string) $kejadian2025, 'y2026' => (string) $kejadian2026, 'selisih' => $deltaKejadian, 'tone' => $toneFromDelta($deltaKejadian)],
-            ['indikator' => 'Korban meninggal', 'y2024' => $formatAngka($korbanMeninggal[2024] ?? 0), 'y2025' => $formatAngka($meninggal2025), 'y2026' => $formatAngka($meninggal2026), 'selisih' => $deltaMeninggal, 'tone' => $toneFromDelta($deltaMeninggal)],
-            ['indikator' => 'Korban mengungsi', 'y2024' => $formatAngka($korbanMengungsi[2024] ?? 0), 'y2025' => $formatAngka($mengungsi2025), 'y2026' => $formatAngka($mengungsi2026), 'selisih' => $deltaMengungsi, 'tone' => $toneFromDelta($deltaMengungsi)],
-            ['indikator' => 'Unit objek rusak', 'y2024' => $formatAngka($unitRusak[2024] ?? 0), 'y2025' => $formatAngka($rusak2025), 'y2026' => $formatAngka($rusak2026), 'selisih' => $deltaRusak, 'tone' => $toneFromDelta($deltaRusak)],
-            ['indikator' => 'Estimasi kerugian', 'y2024' => $formatRp($kerugian[2024] ?? 0), 'y2025' => $formatRp($kerugian2025), 'y2026' => $formatRp($kerugian2026), 'selisih' => $deltaKerugian, 'tone' => $toneFromDelta($deltaKerugian)],
-            ['indikator' => 'Anggaran pemulihan', 'y2024' => $formatRp($anggaran2024), 'y2025' => $formatRp($anggaran2025), 'y2026' => $formatRp($anggaran2026), 'selisih' => $hitungDelta($anggaran2026, $anggaran2025), 'tone' => $toneFromDelta($hitungDelta($anggaran2026, $anggaran2025))],
-        ];
-
-        $lossBudgetChart = [
-            'labels' => ['2024', '2025', '2026'],
-            'series' => [
-                ['name' => 'Estimasi kerugian', 'color' => '#2f4b78', 'data' => [round(($kerugian[2024] ?? 0) / 1e6), round($kerugian2025 / 1e6), round($kerugian2026 / 1e6)]],
-                ['name' => 'Anggaran pemulihan (rehabilitasi + rekonstruksi)', 'color' => '#3f8fb0', 'data' => [round($anggaran2024 / 1e6), round($anggaran2025 / 1e6), round($anggaran2026 / 1e6)]],
-            ],
-        ];
-
         // Chart kejadian per triwulan menurut jenis (dari dim_bencana)
-        $quarters = ["Q1'24", "Q2'24", "Q3'24", "Q4'24", "Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26", "Q3'26", "Q4'26"];
+        $quarters = $this->quarters($filters['years']);
         $jenisColor = ['gempa bumi' => '#2f4b78', 'banjir' => '#3f8fb0', 'tanah longsor' => '#6b4fa0', 'kebakaran' => '#c07a9b', 'angin puting beliung' => '#94a3b8'];
-        $quarterSeries = array_fill_keys(array_keys($jenisColor), array_fill(0, 12, 0));
+        $quarterSeries = array_fill_keys(array_keys($jenisColor), array_fill(0, count($quarters), 0));
         foreach ($daftarKejadian as $event) {
             $ts = strtotime($event['tanggal']);
-            $idx = (date('Y', $ts) - 2024) * 4 + intdiv((int) date('n', $ts) - 1, 3);
-            if ($idx < 0 || $idx > 11) {
+            $idx = (date('Y', $ts) - min($filters['years'])) * 4 + intdiv((int) date('n', $ts) - 1, 3);
+            if ($idx < 0 || $idx >= count($quarters)) {
                 continue;
             }
             $jenis = strtolower($event['jenis']);
-            if (isset($quarterSeries[$jenis])) {
-                $quarterSeries[$jenis][$idx]++;
-            }
+            $jenisColor[$jenis] ??= '#64748b';
+            $quarterSeries[$jenis] ??= array_fill(0, count($quarters), 0);
+            $quarterSeries[$jenis][$idx]++;
         }
         $series = [];
         foreach ($quarterSeries as $jenis => $data) {
@@ -234,9 +236,17 @@ class KetangguhanBencanaController extends Controller
             $series[] = ['name' => ucfirst($jenis), 'color' => $jenisColor[$jenis], 'data' => $data];
         }
         if (! $series) {
-            $series[] = ['name' => 'Total', 'color' => '#2f4b78', 'data' => array_fill(0, 12, 0)];
+            $series[] = ['name' => 'Total', 'color' => '#2f4b78', 'data' => array_fill(0, count($quarters), 0)];
         }
-        $quarterChart = ['labels' => $quarters, 'series' => $series, 'previous' => array_fill(0, 12, null), 'previousLabel' => 'Tahun sebelumnya'];
+        $totals = array_map(fn ($i) => array_sum(array_column(array_column($series, 'data'), $i)), array_keys($quarters));
+        $quarterChart = ['labels' => $quarters, 'series' => $series, 'previous' => $this->previous($totals), 'previousLabel' => 'Tahun sebelumnya'];
+        $response = $this->query->queryBuilder()->table('dwh.fact_bantuan as a')
+            ->join('dwh.dim_waktu as w', 'a.waktu_key', '=', 'w.waktu_key')
+            ->join('dwh.dim_bencana as b', 'a.bencana_key', '=', 'b.bencana_key')
+            ->selectRaw('a.bencana_key, MIN(DATEDIFF(w.tanggal, b.tanggal_kejadian)) AS days_waited')
+            ->whereIn('a.bencana_key', $bencanaKeys)
+            ->whereRaw('w.tanggal >= DATE(b.tanggal_kejadian)')
+            ->groupBy('a.bencana_key')->pluck('days_waited', 'bencana_key');
 
         // Matriks kejadian: baris dari DWH (agregat per kejadian)
         $rehabCount = [];
@@ -275,7 +285,7 @@ class KetangguhanBencanaController extends Controller
                 'rehab_tone' => $rh['total'] && ($rh['selesai'] ?? 0) === $rh['total'] ? 'done' : ($rh['total'] ? 'partial' : 'none'),
                 'rekon' => ($rk['selesai'] ?? 0).'/'.($rk['total'] ?? 0),
                 'rekon_tone' => $rk['total'] && ($rk['selesai'] ?? 0) === $rk['total'] ? 'done' : ($rk['total'] ? 'partial' : 'none'),
-                'respons' => '—',
+                'respons' => isset($response[$key]) ? $response[$key].' hari' : '—',
             ];
         }
 
@@ -294,7 +304,7 @@ class KetangguhanBencanaController extends Controller
         $severity = array_values($severityMap);
 
         // Status tanggap (chips) dari DWH
-        $statusRaw = $this->query->statusTanggap();
+        $statusRaw = array_count_values(array_column($daftarKejadian, 'status'));
         $statusMeta = ['tanggap darurat' => ['label' => 'Tanggap darurat', 'color' => '#b42318'], 'pemulihan' => ['label' => 'Pemulihan', 'color' => '#d99a2b'], 'selesai' => ['label' => 'Selesai', 'color' => '#2f855a']];
         $statusTotal = array_sum($statusRaw) ?: 1;
         $statusTanggap = [];
@@ -303,29 +313,17 @@ class KetangguhanBencanaController extends Controller
             $statusTanggap[] = ['label' => $meta['label'], 'value' => $val, 'pct' => round($val / $statusTotal * 100), 'color' => $meta['color']];
         }
 
-        $quality = [];
-        foreach (['dim_bencana', 'fact_korban', 'fact_kerusakan', 'fact_bantuan', 'fact_rehabilitasi', 'fact_rekonstruksi'] as $table) {
-            $rows = $this->query->tableRows($table);
-            $latest = collect($rows)->pluck('waktu_load')->filter()->max();
-            $quality[] = [
-                'sumber' => 'dwh.'.$table,
-                'etl' => $latest ? date('d M Y H:i', strtotime($latest)) : '—',
-                'status' => $rows ? 'Berhasil' : 'Kosong',
-                'tone' => $rows ? 'done' : 'partial',
-                'kelengkapan' => count($rows).' baris tersedia',
-                'dampak' => $rows ? 'Digunakan oleh dashboard' : 'Indikator terkait tidak tersedia',
-            ];
-        }
+        $recovery = $this->recovery();
+        $quality = $this->quality('dim_bencana', 'fact_korban', 'fact_kerusakan', 'fact_bantuan', 'fact_rehabilitasi', 'fact_rekonstruksi');
 
         return view('Ketangguhan-Bencana.overview', compact(
             'filters',
-            'statusChips',
             'kpis',
             'quarterChart',
             'comparison',
             'lossBudgetChart',
             'mapValues',
-            'mapEvents',
+            'mapEvents', 'mapLoss', 'recovery',
             'ranking',
             'matrix',
             'severity',
@@ -337,13 +335,13 @@ class KetangguhanBencanaController extends Controller
     public function detailKejadian($id = null)
     {
         $event = $id ? $this->query->detailKejadian((int) $id) : null;
-        $filters = ['periode' => 'Seluruh periode', 'posisi' => date('d M Y').' (terbaru)'];
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted']];
+        $filters = $this->query->selectEvents(request()->query()) + ['periode' => 'Per kejadian', 'posisi' => $this->position()];
         $identifikasi = collect($this->query->daftarKejadian())->map(fn ($item) => ['id' => $item['id'], 'nama' => ucfirst($item['jenis']).' '.$item['wilayah']]);
         $detail = null;
         if ($event) {
             $key = $event['bencana_key'];
-            $victims = $this->query->korbanDetail($key);
+            $victimRows = collect($this->query->korbanDetail($key));
+            $victims = $victimRows->groupBy('jenis_korban')->map(fn ($items) => $items->sum('jumlah_korban'))->all();
             $damage = $this->query->kerusakanDetail($key);
             $aid = $this->query->bantuanDetail($key);
             $rehab = $this->query->rehabilitasiDetail($key);
@@ -356,29 +354,38 @@ class KetangguhanBencanaController extends Controller
                 'jenis' => ucfirst($event['jenis']), 'keparahan' => ucfirst($event['keparahan']), 'keparahan_tone' => strtolower($event['keparahan']),
                 'status' => ucfirst($event['status']), 'status_tone' => strtolower($event['status']) === 'tanggap darurat' ? 'darurat' : 'netral',
                 'lokasi' => $event['lokasi'], 'tanggal' => date('d F Y', strtotime($event['tanggal'])), 'deskripsi' => $event['deskripsi'] ?? 'Tidak ada deskripsi.',
-                'timeline' => [],
+                'timeline' => $this->timeline($event, $aid, $rehab, $recon),
                 'kpis' => [
                     ['label' => 'Korban', 'value' => number_format($totalVictims, 0, ',', '.'), 'unit' => 'jiwa tercatat', 'sub' => 'meninggal '.($victims['meninggal'] ?? 0).' · mengungsi '.($victims['mengungsi'] ?? 0), 'icon' => 'bi-people'],
                     ['label' => 'Kerusakan', 'value' => number_format($totalUnits, 0, ',', '.'), 'unit' => 'unit', 'sub' => 'estimasi Rp '.number_format($totalLoss, 0, ',', '.'), 'icon' => 'bi-buildings'],
                     ['label' => 'Bantuan', 'value' => count($aid), 'unit' => 'catatan distribusi', 'sub' => 'satuan berbeda, tidak dijumlahkan', 'icon' => 'bi-box-seam'],
-                    ['label' => 'Rehabilitasi', 'value' => count($rehab), 'unit' => 'kegiatan', 'sub' => 'anggaran tercatat', 'icon' => 'bi-clipboard-check'],
-                    ['label' => 'Rekonstruksi', 'value' => count($recon), 'unit' => 'proyek', 'sub' => 'anggaran tercatat', 'icon' => 'bi-kanban'],
+                    ['label' => 'Rehabilitasi', 'value' => count($rehab), 'unit' => 'kegiatan', 'sub' => 'Rp '.number_format(array_sum(array_column($rehab, 'anggaran')), 0, ',', '.'), 'icon' => 'bi-clipboard-check'],
+                    ['label' => 'Rekonstruksi', 'value' => count($recon), 'unit' => 'proyek', 'sub' => 'Rp '.number_format(array_sum(array_column($recon, 'anggaran')), 0, ',', '.'), 'icon' => 'bi-kanban'],
                 ],
-                'korban' => collect($victims)->map(fn ($jumlah, $jenis) => ['jenis' => ucfirst($jenis), 'jumlah' => number_format($jumlah, 0, ',', '.'), 'keterangan' => '-'])->values()->all(),
-                'kerusakan' => array_map(fn ($row) => ['objek' => ucfirst($row['objek']), 'tingkat' => ucfirst($row['tingkat']), 'unit' => $row['unit'], 'estimasi' => 'Rp '.number_format($row['kerugian'], 0, ',', '.'), 'lokasi' => $event['wilayah']], $damage),
-                'bantuan' => array_map(fn ($row) => ['tanggal' => '-', 'jenis' => ucfirst($row['jenis']), 'sumber' => $row['sumber'], 'jumlah' => $row['jumlah'], 'satuan' => $row['satuan'], 'penerima' => $row['penerima'] ?: '-', 'lokasi' => $row['lokasi']], $aid),
-                'rehabilitasi' => array_map(fn ($row) => ['jenis' => ucfirst($row['jenis']), 'lokasi' => $event['wilayah'], 'anggaran' => 'Rp '.number_format($row['anggaran'], 0, ',', '.'), 'sumber' => '-', 'status' => ucfirst($row['status']), 'progres' => $row['persen'].'%'], $rehab),
-                'rekonstruksi' => array_map(fn ($row) => ['proyek' => $row['nama'], 'jenis' => ucfirst($row['jenis']), 'kontraktor' => '-', 'anggaran' => 'Rp '.number_format($row['anggaran'], 0, ',', '.'), 'target' => '-', 'progres' => $row['persen'].'%', 'status' => ucfirst($row['status'])], $recon),
-                'riwayat' => [],
+                'korban' => $victimRows->map(fn ($row) => [
+                    'jenis' => ucfirst($row['jenis_korban']),
+                    'jumlah' => number_format($row['jumlah_korban'], 0, ',', '.'),
+                    'keterangan' => $row['keterangan'] ?: '-',
+                ])->all(),
+                'kerusakan' => array_map(fn ($row) => ['objek' => ucfirst($row['objek']), 'tingkat' => ucfirst($row['tingkat']), 'unit' => $row['unit'], 'estimasi' => 'Rp '.number_format($row['kerugian'], 0, ',', '.'), 'lokasi' => $row['lokasi']], $damage),
+                'bantuan' => array_map(fn ($row) => ['tanggal' => $row['tanggal'] ?? '—', 'jenis' => ucfirst($row['jenis']), 'sumber' => $row['sumber'], 'jumlah' => $row['jumlah'], 'satuan' => $row['satuan'], 'penerima' => $row['penerima'] ?: '-', 'lokasi' => $row['lokasi']], $aid),
+                'rehabilitasi' => array_map(fn ($row) => ['jenis' => ucfirst($row['jenis']), 'lokasi' => $row['lokasi'], 'anggaran' => 'Rp '.number_format($row['anggaran'], 0, ',', '.'), 'sumber' => $row['sumber_dana'] ?? '—', 'status' => ucfirst($row['status']), 'progres' => $row['persen'].'%'], $rehab),
+                'rekonstruksi' => array_map(fn ($row) => ['proyek' => $row['nama'], 'jenis' => ucfirst($row['jenis']), 'kontraktor' => $row['kontraktor_pelaksana'] ?? '—', 'anggaran' => 'Rp '.number_format($row['anggaran'], 0, ',', '.'), 'target' => substr($row['tanggal_target_selesai'] ?? '—', 0, 10), 'progres' => $row['persen'].'%', 'status' => ucfirst($row['status'])], $recon),
+
             ];
         }
         $namaKejadian = $detail['judul'] ?? 'Detail Kejadian';
 
-        return view('Ketangguhan-Bencana.detail-kejadian', compact('filters', 'statusChips', 'detail', 'id', 'namaKejadian'));
+        return view('Ketangguhan-Bencana.detail-kejadian', compact('filters', 'detail', 'id', 'namaKejadian'));
     }
 
     public function daftarKejadian()
     {
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('dim_bencana')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Daftar Kejadian']);
+        }
+
         $events = $this->query->eventRows();
         $wilayah = $this->query->wilayahSummary();
         foreach ($wilayah as &$row) {
@@ -391,13 +398,17 @@ class KetangguhanBencanaController extends Controller
 
             return $row;
         }, $events);
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted'], ['label' => 'Diperbarui: '.date('d M Y H:i'), 'tone' => 'muted']];
 
-        return view('Ketangguhan-Bencana.daftar-kejadian', compact('statusChips', 'wilayah', 'kejadian'));
+        return view('Ketangguhan-Bencana.daftar-kejadian', compact('filters', 'wilayah', 'kejadian'));
     }
 
     public function kejadianDampak()
     {
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('dim_bencana')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Kejadian & Dampak']);
+        }
+
         $rows = $this->query->tableRows('fact_korban');
         $damageRows = $this->query->tableRows('fact_kerusakan');
         $events = $this->query->daftarKejadian();
@@ -418,31 +429,24 @@ class KetangguhanBencanaController extends Controller
         foreach ($damageRows as $row) {
             $key = $row['jenis_objek'];
             if (! isset($damage[$key])) {
-                $damage[$key] = ['objek' => ucfirst($key), 'ringan' => 0, 'berat' => 0];
-            } $damage[$key][str_contains($row['tingkat_kerusakan'], 'ringan') ? 'ringan' : 'berat'] += (int) $row['jumlah_unit'];
+                $damage[$key] = ['objek' => ucfirst($key), 'ringan' => 0, 'berat' => 0, 'total' => 0];
+            }
+            $level = str_replace('rusak ', '', strtolower(trim($row['tingkat_kerusakan'])));
+            $damage[$key][$level] = ($damage[$key][$level] ?? 0) + (int) $row['jumlah_unit'];
         }
-        $tahun = [2024, 2025, 2026];
-        $counts = $this->query->kejadianPerTahun($tahun);
-        $dead = $this->query->korbanMeninggalPerTahun($tahun);
-        $units = $this->query->unitKerusakanPerTahun($tahun);
-        $loss = $this->query->estimasiKerugianPerTahun($tahun);
-        $fmt = fn ($v) => $v >= 1e9 ? 'Rp '.number_format($v / 1e9, 1, ',', '.').' M' : 'Rp '.number_format($v, 0, ',', '.');
-        $filters = ['periode' => 'Seluruh periode', 'bandingkan' => 'Tahun 2025', 'posisi' => date('d M Y').' (terbaru)', 'wilayah' => 'Semua wilayah'];
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted']];
-        $delta = fn ($a, $b) => $b ? (($a - $b >= 0 ? '+' : '').round(($a - $b) / $b * 100).'%') : '—';
-        $kpis = [['label' => 'Kejadian', 'value' => $counts[2026] ?? 0, 'unit' => 'Tahun 2026', 'delta' => $delta($counts[2026] ?? 0, $counts[2025] ?? 0), 'tone' => 'flat', 'note' => 'DWH', 'icon' => 'bi-exclamation-triangle'], ['label' => 'Korban Meninggal', 'value' => $dead[2026] ?? 0, 'unit' => 'jiwa · 2026', 'delta' => $delta($dead[2026] ?? 0, $dead[2025] ?? 0), 'tone' => 'up', 'note' => 'DWH', 'icon' => 'bi-person-dash'], ['label' => 'Unit Objek Rusak', 'value' => $units[2026] ?? 0, 'unit' => 'unit · 2026', 'delta' => $delta($units[2026] ?? 0, $units[2025] ?? 0), 'tone' => 'up', 'note' => 'DWH', 'icon' => 'bi-buildings'], ['label' => 'Estimasi Kerugian', 'value' => $fmt($loss[2026] ?? 0), 'unit' => 'tercatat · 2026', 'delta' => $delta($loss[2026] ?? 0, $loss[2025] ?? 0), 'tone' => 'up', 'note' => 'DWH', 'icon' => 'bi-info-circle']];
         $victimMap = $this->query->korbanPerKejadian(array_column($events, 'bencana_key'));
         $damageMap = $this->query->kerusakanPerKejadian(array_column($events, 'bencana_key'));
-        $quarters = ["Q1'24", "Q2'24", "Q3'24", "Q4'24", "Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26", "Q3'26", "Q4'26"];
-        $berat = array_fill(0, 12, 0);
-        $meninggal = array_fill(0, 12, 0);
+        $kpis = $this->indicators($events, $victimMap, $damageMap, $filters['years'], false)['kpis'];
+        $quarters = $this->quarters($filters['years']);
+        $berat = array_fill(0, count($quarters), 0);
+        $meninggal = array_fill(0, count($quarters), 0);
         $severityNum = ['ringan' => 0, 'sedang' => 1, 'berat' => 2];
         $scatter = [];
         $deathsPerEvent = [];
         foreach ($events as $event) {
             $ts = strtotime($event['tanggal']);
-            $idx = (date('Y', $ts) - 2024) * 4 + (intdiv((int) date('n', $ts) - 1, 3));
-            if ($idx < 0 || $idx > 11) {
+            $idx = (date('Y', $ts) - min($filters['years'])) * 4 + (intdiv((int) date('n', $ts) - 1, 3));
+            if ($idx < 0 || $idx >= count($quarters)) {
                 continue;
             }
             $key = $event['bencana_key'];
@@ -455,8 +459,8 @@ class KetangguhanBencanaController extends Controller
             $scatter[] = ['nama' => $event['wilayah'], 'jenis' => ucfirst($event['jenis']), 'keparahan' => $severityNum[strtolower($event['keparahan'])] ?? 0, 'kerugian' => round($loss, 1)];
             $deathsPerEvent[] = ['nama' => $event['wilayah'], 'dead' => $dead];
         }
-        $beratChart = ['labels' => $quarters, 'berat' => $berat, 'previous' => array_fill(0, 12, null)];
-        $meninggalChart = ['labels' => $quarters, 'data' => $meninggal, 'previous' => array_fill(0, 12, null)];
+        $beratChart = ['labels' => $quarters, 'berat' => $berat, 'previous' => $this->previous($berat)];
+        $meninggalChart = ['labels' => $quarters, 'data' => $meninggal, 'previous' => $this->previous($meninggal)];
         usort($deathsPerEvent, fn ($a, $b) => $b['dead'] <=> $a['dead']);
         $totalDead = array_sum(array_column($deathsPerEvent, 'dead')) ?: 1;
         $running = 0;
@@ -470,13 +474,19 @@ class KetangguhanBencanaController extends Controller
             $paretoCumulative[] = round($running / $totalDead * 100);
         }
         $pareto = ['labels' => $paretoLabels, 'values' => $paretoValues, 'cumulative' => $paretoCumulative];
-        $quality = [['sumber' => 'fact_korban/fact_kerusakan', 'etl' => date('d M Y H:i'), 'status' => 'Berhasil', 'tone' => 'done', 'kelengkapan' => 'Agregat per kejadian', 'dampak' => 'Penyebut penduduk/rumah belum tersedia']];
+        $regions = $this->query->wilayahSummary();
+        $quality = $this->quality('dim_bencana', 'fact_korban', 'fact_kerusakan');
 
-        return view('Ketangguhan-Bencana.kejadian-dampak', compact('filters', 'statusChips', 'kpis', 'beratChart', 'meninggalChart', 'scatter', 'pareto', 'victimMatrix', 'damage', 'quality'));
+        return view('Ketangguhan-Bencana.kejadian-dampak', compact('filters', 'kpis', 'regions', 'beratChart', 'meninggalChart', 'scatter', 'pareto', 'victimMatrix', 'damage', 'quality'));
     }
 
     public function distribusiBantuan()
     {
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('fact_bantuan')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Distribusi Bantuan']);
+        }
+
         $events = $this->query->daftarKejadian();
         $eventMap = [];
         foreach ($events as $event) {
@@ -484,9 +494,9 @@ class KetangguhanBencanaController extends Controller
         }
         $dateMap = collect($this->query->tableRows('dim_waktu'))->pluck('tanggal', 'waktu_key')->all();
         $aidRows = $this->query->tableRows('fact_bantuan');
-        $quarters = ["Q1'24", "Q2'24", "Q3'24", "Q4'24", "Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26", "Q3'26", "Q4'26"];
-        $quarterAid = array_fill(0, 12, 0);
-        $quarterEvents = array_fill(0, 12, 0);
+        $quarters = $this->quarters($filters['years']);
+        $quarterAid = array_fill(0, count($quarters), 0);
+        $quarterEvents = array_fill(0, count($quarters), 0);
         $sources = [];
         $types = [];
         $units = [];
@@ -501,12 +511,12 @@ class KetangguhanBencanaController extends Controller
             }
             $aidDate = $dateMap[$row['waktu_key']] ?? null;
             $date = $aidDate ? strtotime($aidDate) : strtotime($event['tanggal']);
-            $idx = (date('Y', $date) - 2024) * 4 + intdiv((int) date('n', $date) - 1, 3);
-            if ($idx >= 0 && $idx < 12) {
+            $idx = (date('Y', $date) - min($filters['years'])) * 4 + intdiv((int) date('n', $date) - 1, 3);
+            if ($aidDate && $idx >= 0 && $idx < count($quarters)) {
                 $quarterAid[$idx]++;
             }
             $aidByEvent[$key] = ($aidByEvent[$key] ?? 0) + 1;
-            if ($aidDate) {
+            if ($aidDate && $aidDate >= substr($event['tanggal'], 0, 10)) {
                 $days = max(0, (int) date_diff(new \DateTime(date('Y-m-d', strtotime($event['tanggal']))), new \DateTime(date('Y-m-d', strtotime($aidDate))))->days);
                 if (! isset($responseByEvent[$key]) || $days < $responseByEvent[$key]) {
                     $responseByEvent[$key] = $days;
@@ -519,17 +529,13 @@ class KetangguhanBencanaController extends Controller
             $unit = $row['satuan'] ?: 'Tidak tercatat';
             $units[$type.'|'.$unit]['jenis'] = $type;
             $units[$type.'|'.$unit]['satuan'] = $unit;
-            $units[$type.'|'.$unit]['jumlah'] = ($units[$type.'|'.$unit]['jumlah'] ?? 0) + (float) $row['jumlah_bantuan'];
+            $units[$type.'|'.$unit]['jumlah'] = ($units[$type.'|'.$unit]['jumlah'] ?? 0) + (is_numeric($row['jumlah_bantuan']) ? (float) $row['jumlah_bantuan'] : 0);
         }
-        foreach ($aidRows as $row) {
-            $event = $eventMap[(int) $row['bencana_key']] ?? null;
-            if (! $event) {
-                continue;
-            }
-            $aidDate = $dateMap[$row['waktu_key']] ?? null;
-            $date = $aidDate ? strtotime($aidDate) : strtotime($event['tanggal']);
-            $idx = (date('Y', $date) - 2024) * 4 + intdiv((int) date('n', $date) - 1, 3);
-            if ($idx >= 0 && $idx < 12) {
+        foreach ($events as $event) {
+            $date = strtotime($event['tanggal']);
+
+            $idx = (date('Y', $date) - min($filters['years'])) * 4 + intdiv((int) date('n', $date) - 1, 3);
+            if ($idx >= 0 && $idx < count($quarters)) {
                 $quarterEvents[$idx]++;
             }
         }
@@ -579,7 +585,7 @@ class KetangguhanBencanaController extends Controller
             }
         }
         $responseYearMedian = array_map(fn ($values) => $median($values) ?? 0, $responseByYear);
-        $cakupan = ['dengan' => $withAid, 'tanpa' => $withoutAid, 'tanpaCatatan' => array_values(array_map(fn ($event) => ucfirst($event['jenis']).' '.$event['wilayah'], array_filter($events, fn ($event) => ! isset($aidByEvent[$event['bencana_key']])))), 'medianPengungsi' => 'Tidak tersedia'];
+        $cakupan = ['dengan' => $withAid, 'tanpa' => $withoutAid, 'tanpaCatatan' => array_values(array_map(fn ($event) => ucfirst($event['jenis']).' '.$event['wilayah'], array_filter($events, fn ($event) => ! isset($aidByEvent[$event['bencana_key']])))), 'medianPengungsi' => collect($this->query->korbanPerKejadian(array_keys($eventMap)))->median('mengungsi') ?? '—'];
         $aidByWilayah = [];
         foreach ($aidRows as $row) {
             $event = $eventMap[(int) $row['bencana_key']] ?? null;
@@ -602,19 +608,22 @@ class KetangguhanBencanaController extends Controller
         $totalAid = count($aidRows);
         $allResponseDays = array_values($responseByEvent);
         $medianResponse = $median($allResponseDays);
-        $overTarget = count(array_filter($allResponseDays, fn ($days) => $days > 3));
-        $kpis = [['label' => 'Catatan Distribusi', 'value' => $totalAid, 'unit' => 'catatan · seluruh periode', 'delta' => '', 'tone' => 'flat', 'note' => 'DWH', 'icon' => 'bi-box-seam'], ['label' => 'Median Waktu Respons', 'value' => $medianResponse === null ? '—' : number_format($medianResponse, 1, ',', '.').' hari', 'unit' => 'dari kejadian dengan catatan bantuan', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock'], ['label' => 'Kejadian Menerima Bantuan', 'value' => $withAid.'/'.count($events), 'unit' => 'kejadian', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-check2-circle'], ['label' => 'Respons Melebihi Target', 'value' => $overTarget.' dari '.count($allResponseDays), 'unit' => 'kejadian dengan respons > 3 hari', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-exclamation-triangle']];
-        $filters = ['periode' => 'Seluruh periode', 'bandingkan' => 'Tidak tersedia', 'posisi' => date('d M Y').' (terbaru)', 'wilayah' => 'Semua wilayah'];
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted']];
-        $distribusiChart = ['labels' => $quarters, 'catatan' => $quarterAid, 'previous' => array_fill(0, 12, null), 'kejadian' => $quarterEvents];
-        $responsTahun = ['labels' => ['2024', '2025', '2026'], 'data' => array_map(fn ($year) => $responseYearMedian[$year] ?? null, [2024, 2025, 2026])];
-        $quality = [['sumber' => 'fact_bantuan', 'etl' => date('d M Y H:i'), 'status' => 'Berhasil', 'tone' => 'done', 'kelengkapan' => count($aidRows).' baris tersedia', 'dampak' => 'Respons tidak dihitung karena tanggal bantuan tidak tersedia']];
 
-        return view('Ketangguhan-Bencana.distribusi-bantuan', compact('filters', 'statusChips', 'kpis', 'distribusiChart', 'responsTahun', 'responsJenis', 'responsKejadian', 'cakupan', 'rasioWilayah', 'komposisi', 'jumlahBantuan', 'quality'));
+        $kpis = [['label' => 'Catatan Distribusi', 'value' => $totalAid, 'unit' => 'catatan · seluruh periode', 'delta' => '', 'tone' => 'flat', 'note' => 'DWH', 'icon' => 'bi-box-seam'], ['label' => 'Median Waktu Respons', 'value' => $medianResponse === null ? '—' : number_format($medianResponse, 1, ',', '.').' hari', 'unit' => 'dari kejadian dengan catatan bantuan', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock'], ['label' => 'Kejadian Menerima Bantuan', 'value' => $withAid.'/'.count($events), 'unit' => 'kejadian', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-check2-circle']];
+        $distribusiChart = ['labels' => $quarters, 'catatan' => $quarterAid, 'previous' => $this->previous($quarterAid), 'kejadian' => $quarterEvents];
+        $responsTahun = ['labels' => $filters['years'], 'data' => array_map(fn ($year) => $responseYearMedian[$year] ?? null, $filters['years'])];
+        $quality = $this->quality('dim_bencana', 'fact_bantuan', 'fact_korban');
+
+        return view('Ketangguhan-Bencana.distribusi-bantuan', compact('filters', 'kpis', 'distribusiChart', 'responsTahun', 'responsJenis', 'responsKejadian', 'cakupan', 'rasioWilayah', 'komposisi', 'jumlahBantuan', 'quality'));
     }
 
     public function rehabilitasi()
     {
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('fact_rehabilitasi')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Rehabilitasi']);
+        }
+
         $rows = $this->query->tableRows('fact_rehabilitasi');
         $count = count($rows);
         $done = count(array_filter($rows, fn ($r) => strtolower($r['status_pelaksanaan']) === 'selesai'));
@@ -640,36 +649,28 @@ class KetangguhanBencanaController extends Controller
         foreach ($anggaranBySource as $source => $value) {
             $anggaran[] = ['sumber' => $source, 'nilai' => 'Rp '.number_format($value, 0, ',', '.'), 'pct' => round($value / $budgetTotal * 100), 'color' => $budgetColors[$budgetIndex++ % count($budgetColors)]];
         }
-        $keterlambatan = [];
-        $delayCount = null;
-        $delayAverage = null;
-        $filters = ['periode' => 'Data saat ini', 'bandingkan' => 'Tidak tersedia', 'posisi' => date('d M Y').' (terbaru)', 'wilayah' => 'Semua wilayah'];
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted'], ['label' => 'Snapshot historis belum tersedia', 'tone' => 'warn']];
-        $kpis = [['label' => 'Total Kegiatan', 'value' => $count, 'unit' => 'dari DWH', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clipboard-check'], ['label' => 'Tingkat Penyelesaian', 'value' => $count ? round($done / $count * 100).'%' : '—', 'unit' => $done.' dari '.$count.' selesai', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock'], ['label' => 'Rata-rata Progres', 'value' => $avg.'%', 'unit' => 'rata-rata saat ini', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-percent'], ['label' => 'Keterlambatan', 'value' => $delayAverage === null ? '—' : $delayAverage.' hari', 'unit' => $delayCount.' kegiatan melewati jadwal', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock-history']];
-        $progresWaktu = [];
-        $delayByType = [];
+        $recovery = $this->recovery();
+
+        $kpis = [['label' => 'Total Kegiatan', 'value' => $count, 'unit' => 'dari DWH', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clipboard-check'], ['label' => 'Tingkat Penyelesaian', 'value' => $count ? round($done / $count * 100).'%' : '—', 'unit' => $done.' dari '.$count.' selesai', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock'], ['label' => 'Rata-rata Progres', 'value' => $avg.'%', 'unit' => 'rata-rata saat ini', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-percent']];
+        $cumulative = [];
         foreach ($rows as $row) {
-            if ($row['tanggal_mulai'] && $row['tanggal_selesai'] && strtolower($row['status_pelaksanaan']) !== 'selesai') {
-                $start = strtotime($row['tanggal_mulai']);
-                $end = strtotime($row['tanggal_selesai']);
-                $total = $end - $start;
-                if ($total > 0) {
-                    $waktu = (int) round(max(0, min(100, (time() - $start) / $total * 100)));
-                    $progres = (int) $row['persentase_penyelesaian'];
-                    $tone = $progres >= $waktu - 5 ? 'ok' : ($progres < $waktu - 25 ? 'far' : 'late');
-                    $progresWaktu[] = ['waktu' => $waktu, 'progres' => $progres, 'tone' => $tone];
-                }
-                if ($end < time()) {
-                    $type = $row['jenis_rehabilitasi'] ?: 'Tidak tercatat';
-                    $delayByType[$type]['jumlah'] = ($delayByType[$type]['jumlah'] ?? 0) + 1;
-                    $delayByType[$type]['hari'] = max($delayByType[$type]['hari'] ?? 0, (int) floor((time() - $end) / 86400));
+            foreach (['tanggal_mulai' => 'Dimulai', 'tanggal_selesai' => 'Selesai'] as $field => $label) {
+                if ($row[$field]) {
+                    $date = strtotime($row[$field]);
+                    $quarter = date('Y', $date).' Q'.ceil(date('n', $date) / 3);
+                    $cumulative[$quarter][$label] = ($cumulative[$quarter][$label] ?? 0) + 1;
                 }
             }
         }
-        $keterlambatan = [];
-        foreach ($delayByType as $jenis => $data) {
-            $keterlambatan[] = ['jenis' => $jenis, 'hari' => $data['hari'], 'jumlah' => $data['jumlah']];
+        ksort($cumulative);
+        $totals = ['Dimulai' => 0, 'Selesai' => 0];
+        foreach ($cumulative as $quarter => $changes) {
+            foreach ($totals as $label => $total) {
+                $totals[$label] += $changes[$label] ?? 0;
+            }
+            $cumulative[$quarter] = $totals;
         }
+
         $eventWilayah = [];
         foreach ($this->query->daftarKejadian() as $event) {
             $eventWilayah[$event['bencana_key']] = $event['wilayah'];
@@ -701,13 +702,18 @@ class KetangguhanBencanaController extends Controller
         }
         usort($perbaikanRumah, fn ($a, $b) => $b['value'] <=> $a['value']);
         $perbaikanRumah = array_slice($perbaikanRumah, 0, 5);
-        $quality = [['sumber' => 'fact_rehabilitasi', 'etl' => date('d M Y H:i'), 'status' => 'Berhasil', 'tone' => 'done', 'kelengkapan' => 'Data fact tersedia', 'dampak' => 'Snapshot historis belum tersedia']];
+        $quality = $this->quality('fact_rehabilitasi', 'fact_kerusakan');
 
-        return view('Ketangguhan-Bencana.rehabilitasi', compact('filters', 'statusChips', 'kpis', 'keterlambatan', 'progresWaktu', 'perbaikanRumah', 'statusPelaksanaan', 'anggaran', 'quality'));
+        return view('Ketangguhan-Bencana.rehabilitasi', compact('filters', 'kpis', 'recovery', 'cumulative', 'perbaikanRumah', 'statusPelaksanaan', 'anggaran', 'quality'));
     }
 
     public function rekonstruksi()
     {
+        $filters = $this->query->selectEvents(request()->query()) + ['posisi' => $this->position('fact_rekonstruksi')];
+        if (! $filters['count']) {
+            return view('Ketangguhan-Bencana.empty', ['filters' => $filters, 'title' => 'Rekonstruksi']);
+        }
+
         $rows = $this->query->tableRows('fact_rekonstruksi');
         $count = count($rows);
         $doneRows = array_filter($rows, fn ($r) => strtolower($r['status_proyek']) === 'selesai');
@@ -748,56 +754,37 @@ class KetangguhanBencanaController extends Controller
         foreach ($rateJenis as $jenis => $data) {
             $tepatWaktuJenis[] = ['jenis' => $jenis, 'tepat' => $data['tepat'] ?? 0, 'selesai' => $data['selesai']];
         }
+        $recovery = $this->recovery();
+        $cutoff = collect($rows)->max('waktu_load');
         $delayByType = [];
         foreach ($rows as $row) {
-            $target = $row['tanggal_target_selesai'] ? strtotime($row['tanggal_target_selesai']) : null;
-            if ($target && strtolower($row['status_proyek']) !== 'selesai' && $target < time()) {
-                $type = $row['jenis_pembangunan'] ?: 'Tidak tercatat';
-                $delayByType[$type]['jumlah'] = ($delayByType[$type]['jumlah'] ?? 0) + 1;
-                $delayByType[$type]['hari'] = max($delayByType[$type]['hari'] ?? 0, (int) floor((time() - $target) / 86400));
+            $end = $row['status_proyek'] === 'selesai' ? $row['tanggal_selesai_aktual'] : $cutoff;
+            if ($row['tanggal_target_selesai'] && $end && $end > $row['tanggal_target_selesai']) {
+                $days = date_diff(date_create(substr($row['tanggal_target_selesai'], 0, 10)), date_create(substr($end, 0, 10)))->days;
+                if ($days > 0) {
+                    $delayByType[$row['jenis_pembangunan']][] = $days;
+                }
             }
         }
         $keterlambatan = [];
-        foreach ($delayByType as $jenis => $data) {
-            $keterlambatan[] = ['jenis' => $jenis, 'hari' => $data['hari'], 'jumlah' => $data['jumlah']];
+        foreach ($delayByType as $jenis => $days) {
+            $keterlambatan[] = ['jenis' => $jenis, 'hari' => round(array_sum($days) / count($days), 1), 'jumlah' => count($days)];
         }
-        $filters = ['periode' => 'Data saat ini', 'bandingkan' => 'Tidak tersedia', 'posisi' => date('d M Y').' (terbaru)', 'wilayah' => 'Semua wilayah'];
-        $statusChips = [['label' => 'Data dari server dwh', 'tone' => 'muted'], ['label' => 'Snapshot historis belum tersedia', 'tone' => 'warn']];
+
         $kpis = [['label' => 'Total Proyek', 'value' => $count, 'unit' => 'dari DWH', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-kanban'], ['label' => 'Tingkat Penyelesaian', 'value' => $count ? round($done / $count * 100).'%' : '—', 'unit' => $done.' dari '.$count.' selesai', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-check2-circle'], ['label' => 'Tepat Waktu', 'value' => ($doneDated = array_sum(array_column($tepatWaktuJenis, 'selesai'))) ? round($onTime / $doneDated * 100).'%' : '—', 'unit' => $onTime.' dari '.$doneDated.' proyek selesai', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-clock'], ['label' => 'Rata-rata Progres', 'value' => $avg.'%', 'unit' => 'rata-rata saat ini', 'delta' => '', 'tone' => 'flat', 'note' => '', 'icon' => 'bi-percent']];
-        $quarters = ["Q1'24", "Q2'24", "Q3'24", "Q4'24", "Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26", "Q3'26", "Q4'26"];
-        $quarterEnd = [];
-        foreach ([2024, 2025, 2026] as $yearIndex => $year) {
-            foreach ([3, 6, 9, 12] as $quarter => $month) {
-                $quarterEnd[(($year - 2024) * 4) + $quarter] = strtotime(sprintf('%04d-%02d-01 23:59:59', $year, $month).' +1 month -1 second');
+        $targetAktual = ['labels' => [], 'target' => [], 'aktual' => []];
+        $dates = collect($rows)->pluck('tanggal_target_selesai')->concat(array_column($rows, 'tanggal_selesai_aktual'))->filter();
+        if ($dates->isNotEmpty()) {
+            $quarter = \Carbon\Carbon::parse($dates->min())->startOfQuarter();
+            while ($quarter->toDateString() <= $dates->max()) {
+                $end = $quarter->copy()->endOfQuarter()->toDateTimeString();
+                $targetAktual['labels'][] = 'Q'.$quarter->quarter.' '.$quarter->year;
+                $targetAktual['target'][] = collect($rows)->whereNotNull('tanggal_target_selesai')->where('tanggal_target_selesai', '<=', $end)->count();
+                $targetAktual['aktual'][] = $quarter->toDateString() > $cutoff ? null : collect($rows)->whereNotNull('tanggal_selesai_aktual')->where('tanggal_selesai_aktual', '<=', $end)->count();
+                $quarter->addQuarter();
             }
         }
-        $incTarget = array_fill(0, 12, 0);
-        $incAktual = array_fill(0, 12, 0);
-        foreach ($rows as $row) {
-            if ($row['tanggal_target_selesai']) {
-                $ts = strtotime($row['tanggal_target_selesai']);
-                $idx = (date('Y', $ts) - 2024) * 4 + intdiv((int) date('n', $ts) - 1, 3);
-                if ($idx >= 0 && $idx < 12) {
-                    $incTarget[$idx]++;
-                }
-            }
-            if (strtolower($row['status_proyek']) === 'selesai' && $row['tanggal_selesai_aktual']) {
-                $ts = strtotime($row['tanggal_selesai_aktual']);
-                $idx = (date('Y', $ts) - 2024) * 4 + intdiv((int) date('n', $ts) - 1, 3);
-                if ($idx >= 0 && $idx < 12) {
-                    $incAktual[$idx]++;
-                }
-            }
-        }
-        $targetAktual = ['labels' => $quarters, 'target' => [], 'aktual' => []];
-        $sumTarget = 0;
-        $sumAktual = 0;
-        for ($i = 0; $i < 12; $i++) {
-            $sumTarget += $incTarget[$i];
-            $sumAktual += $incAktual[$i];
-            $targetAktual['target'][] = $sumTarget;
-            $targetAktual['aktual'][] = $sumAktual;
-        }
+
         $eventWilayah = [];
         foreach ($this->query->daftarKejadian() as $event) {
             $eventWilayah[$event['bencana_key']] = $event['wilayah'];
@@ -817,8 +804,8 @@ class KetangguhanBencanaController extends Controller
         }
         usort($per1kUnit, fn ($a, $b) => $b['value'] <=> $a['value']);
         $per1kUnit = array_slice($per1kUnit, 0, 5);
-        $quality = [['sumber' => 'fact_rekonstruksi', 'etl' => date('d M Y H:i'), 'status' => 'Berhasil', 'tone' => 'done', 'kelengkapan' => 'Data fact tersedia', 'dampak' => 'Snapshot historis belum tersedia']];
+        $quality = $this->quality('fact_rekonstruksi', 'fact_rehabilitasi', 'fact_kerusakan');
 
-        return view('Ketangguhan-Bencana.rekonstruksi', compact('filters', 'statusChips', 'kpis', 'targetAktual', 'keterlambatan', 'tepatWaktuJenis', 'per1kUnit', 'statusProyek', 'anggaran', 'quality'));
+        return view('Ketangguhan-Bencana.rekonstruksi', compact('filters', 'kpis', 'recovery', 'targetAktual', 'keterlambatan', 'tepatWaktuJenis', 'per1kUnit', 'statusProyek', 'anggaran', 'quality'));
     }
 }

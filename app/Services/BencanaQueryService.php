@@ -13,6 +13,42 @@ class BencanaQueryService
         $this->db = DB::connection('mysql');
     }
 
+    private ?array $selection = null;
+    private array $facts = [];
+    private ?string $selectedRegion = null;
+
+    public function selectEvents(array $input): array
+    {
+        $this->selection = null;
+        $this->facts = [];
+        $events = collect($this->daftarKejadian())->map(function ($event) {
+            $event['tahun'] = substr($event['tanggal'], 0, 4);
+
+            return $event;
+        });
+        $options = [];
+        $active = [];
+        foreach (['tahun', 'wilayah', 'jenis', 'keparahan', 'status'] as $field) {
+            $options[$field] = match ($field) {
+                'tahun' => $events->pluck($field)->unique()->sortDesc()->values()->all(),
+                'wilayah' => $this->getAllWilayah(),
+                default => $events->pluck($field)->filter()->unique()->sort()->values()->all(),
+            };
+            if (isset($input[$field]) && in_array($input[$field], $options[$field], true)) {
+                $active[$field] = $input[$field];
+            }
+        }
+        $selected = $events;
+        foreach ($active as $field => $value) {
+            $selected = $selected->whereStrict($field, $value);
+        }
+        $this->selection = $selected->values()->all();
+        $this->selectedRegion = $active['wilayah'] ?? null;
+        $years = isset($active['tahun']) ? [(int) $active['tahun']] : array_reverse(array_map('intval', $options['tahun']));
+
+        return compact('options', 'active', 'years') + ['count' => $selected->count()];
+    }
+
     /**
      * Parse lokasi text ke nama kabupaten/kota untuk peta GeoJSON
      */
@@ -215,13 +251,16 @@ class BencanaQueryService
      */
     public function daftarKejadian(?int $tahun = null): array
     {
-        $query = $this->db->table('dwh.dim_bencana as b')
-            ->join('dwh.dim_waktu as w', function ($j) {
-                $j->whereRaw('DATE(b.tanggal_kejadian) = w.tanggal');
-            });
+        if ($this->selection !== null) {
+            return $tahun === null ? $this->selection : array_values(array_filter(
+                $this->selection, fn ($event) => (int) $event['tahun'] === $tahun
+            ));
+        }
+
+        $query = $this->db->table('dwh.dim_bencana as b');
 
         if ($tahun) {
-            $query->where('w.tahun', $tahun);
+            $query->whereYear('b.tanggal_kejadian', $tahun);
         }
 
         $kejadian = $query->select(
@@ -329,10 +368,11 @@ class BencanaQueryService
     public function anggaranRehabilitasiPerTahun(array $tahunList): array
     {
         $rows = $this->db->table('dwh.fact_rehabilitasi as r')
-            ->join('dwh.dim_waktu as w', 'r.waktu_key', '=', 'w.waktu_key')
-            ->whereIn('w.tahun', $tahunList)
-            ->select('w.tahun', $this->db->raw('SUM(r.anggaran_rupiah) as total'))
-            ->groupBy('w.tahun')
+            ->join('dwh.dim_bencana as b', 'r.bencana_key', '=', 'b.bencana_key')
+            ->whereIn($this->db->raw('YEAR(b.tanggal_kejadian)'), $tahunList)
+            ->selectRaw('YEAR(b.tanggal_kejadian) as tahun, SUM(r.anggaran_rupiah) as total')
+            ->groupByRaw('YEAR(b.tanggal_kejadian)')
+
             ->pluck('total', 'tahun')
             ->all();
 
@@ -345,10 +385,11 @@ class BencanaQueryService
     public function anggaranRekonstruksiPerTahun(array $tahunList): array
     {
         $rows = $this->db->table('dwh.fact_rekonstruksi as r')
-            ->join('dwh.dim_waktu as w', 'r.waktu_key', '=', 'w.waktu_key')
-            ->whereIn('w.tahun', $tahunList)
-            ->select('w.tahun', $this->db->raw('SUM(r.anggaran_rupiah) as total'))
-            ->groupBy('w.tahun')
+            ->join('dwh.dim_bencana as b', 'r.bencana_key', '=', 'b.bencana_key')
+            ->whereIn($this->db->raw('YEAR(b.tanggal_kejadian)'), $tahunList)
+            ->selectRaw('YEAR(b.tanggal_kejadian) as tahun, SUM(r.anggaran_rupiah) as total')
+            ->groupByRaw('YEAR(b.tanggal_kejadian)')
+
             ->pluck('total', 'tahun')
             ->all();
 
@@ -357,7 +398,12 @@ class BencanaQueryService
 
     public function tableRows(string $table): array
     {
-        return $this->db->table('dwh.'.$table)->get()->map(fn ($row) => (array) $row)->all();
+        $query = $this->db->table('dwh.'.$table);
+        if ($this->selection !== null && str_starts_with($table, 'fact_')) {
+            $query->whereIn('bencana_key', array_column($this->selection, 'bencana_key'));
+        }
+
+        return $this->facts[$table] ??= $query->get()->map(fn ($row) => (array) $row)->all();
     }
 
     public function queryBuilder()
@@ -371,9 +417,8 @@ class BencanaQueryService
         $keys = array_column($events, 'bencana_key');
         $victims = $this->korbanPerKejadian($keys);
         $damages = $this->kerusakanPerKejadian($keys);
-        $aid = $this->bantuanPerKejadian($keys);
         $result = [];
-        foreach ($this->getAllWilayah() as $wilayah) {
+        foreach ($this->selectedRegion ? [$this->selectedRegion] : $this->getAllWilayah() as $wilayah) {
             $result[$wilayah] = ['nama' => $wilayah, 'kejadian' => 0, 'meninggal' => 0, 'mengungsi' => 0, 'unit' => 0, 'kerugian' => 0, 'terakhir' => null];
         }
         foreach ($events as $event) {
@@ -412,7 +457,7 @@ class BencanaQueryService
                 'id' => $event['id'], 'wilayah' => $event['wilayah'], 'tanggal' => $event['tanggal'],
                 'nama' => ucfirst($event['jenis']).' '.$event['wilayah'], 'jenis' => $event['jenis'],
                 'lokasi' => $event['lokasi'], 'keparahan' => ucfirst($event['keparahan']), 'status' => ucfirst($event['status']),
-                'korban' => ($v['meninggal'] ?? 0).' · '.($v['luka berat'] ?? 0).' · '.($v['hilang'] ?? 0).' · '.($v['mengungsi'] ?? 0),
+                'korban' => ($v['meninggal'] ?? 0).' · '.(($v['luka berat'] ?? 0) + ($v['luka ringan'] ?? 0)).' · '.($v['hilang'] ?? 0).' · '.($v['mengungsi'] ?? 0),
                 'unit' => (string) ($d['unit'] ?? 0), 'kerugian' => $d['kerugian'] ?? 0, 'bantuan' => $aid[$key] ?? 0,
             ];
         }, $events);
@@ -449,14 +494,14 @@ class BencanaQueryService
      */
     public function korbanDetail(int $bencanaKey): array
     {
-        $rows = $this->db->table('dwh.fact_korban')
+        return $this->db->table('dwh.fact_korban')
             ->where('bencana_key', $bencanaKey)
-            ->select('jenis_korban', $this->db->raw('SUM(jumlah_korban) as total'))
-            ->groupBy('jenis_korban')
-            ->pluck('total', 'jenis_korban')
+            ->select('jenis_korban', 'jumlah_korban', 'keterangan')
+            ->orderBy('id_korban')
+            ->get()
+            ->map(fn ($row) => (array) $row)
             ->all();
 
-        return array_map('intval', $rows);
     }
 
     /**
@@ -470,12 +515,14 @@ class BencanaQueryService
                 'jenis_objek',
                 'tingkat_kerusakan',
                 'jumlah_unit',
+                'lokasi_kerusakan',
                 'estimasi_kerugian_rupiah'
             )
             ->get()
             ->map(fn ($r) => [
                 'objek' => $r->jenis_objek,
                 'tingkat' => $r->tingkat_kerusakan,
+                'lokasi' => $r->lokasi_kerusakan,
                 'unit' => (int) $r->jumlah_unit,
                 'kerugian' => (float) $r->estimasi_kerugian_rupiah,
             ])
@@ -488,9 +535,11 @@ class BencanaQueryService
     public function bantuanDetail(int $bencanaKey): array
     {
         return $this->db->table('dwh.fact_bantuan')
+            ->leftJoin('dwh.dim_waktu as w', 'fact_bantuan.waktu_key', '=', 'w.waktu_key')
+            ->orderBy('w.tanggal')
             ->where('bencana_key', $bencanaKey)
             ->select(
-                'jenis_bantuan',
+                'w.tanggal', 'jenis_bantuan',
                 'sumber_bantuan',
                 'jumlah_bantuan',
                 'satuan',
@@ -499,7 +548,7 @@ class BencanaQueryService
             )
             ->get()
             ->map(fn ($r) => [
-                'jenis' => $r->jenis_bantuan,
+                'tanggal' => $r->tanggal, 'jenis' => $r->jenis_bantuan,
                 'sumber' => $r->sumber_bantuan,
                 'jumlah' => $r->jumlah_bantuan,
                 'satuan' => $r->satuan,
@@ -517,13 +566,16 @@ class BencanaQueryService
         return $this->db->table('dwh.fact_rehabilitasi')
             ->where('bencana_key', $bencanaKey)
             ->select(
-                'jenis_rehabilitasi',
+                'jenis_rehabilitasi', 'tanggal_mulai', 'lokasi', 'sumber_dana',
                 'status_pelaksanaan',
                 'persentase_penyelesaian',
                 'anggaran_rupiah'
             )
             ->get()
             ->map(fn ($r) => [
+                'tanggal_mulai' => $r->tanggal_mulai,
+                'lokasi' => $r->lokasi,
+                'sumber_dana' => $r->sumber_dana,
                 'jenis' => $r->jenis_rehabilitasi,
                 'status' => $r->status_pelaksanaan,
                 'persen' => (int) $r->persentase_penyelesaian,
@@ -540,7 +592,7 @@ class BencanaQueryService
         return $this->db->table('dwh.fact_rekonstruksi')
             ->where('bencana_key', $bencanaKey)
             ->select(
-                'nama_proyek',
+                'nama_proyek', 'tanggal_mulai', 'tanggal_target_selesai', 'kontraktor_pelaksana',
                 'jenis_pembangunan',
                 'status_proyek',
                 'persentase_penyelesaian',
@@ -548,6 +600,9 @@ class BencanaQueryService
             )
             ->get()
             ->map(fn ($r) => [
+                'tanggal_mulai' => $r->tanggal_mulai,
+                'tanggal_target_selesai' => $r->tanggal_target_selesai,
+                'kontraktor_pelaksana' => $r->kontraktor_pelaksana,
                 'nama' => $r->nama_proyek,
                 'jenis' => $r->jenis_pembangunan,
                 'status' => $r->status_proyek,

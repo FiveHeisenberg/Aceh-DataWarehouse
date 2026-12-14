@@ -39,28 +39,28 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     <div class="container-fluid px-4 py-3 ov-wrap">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview') }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.kejadian-dampak') }}" class="text-decoration-none text-dark">Kejadian &amp; Dampak</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.kejadian-dampak', $filters['active']) }}" class="text-decoration-none text-dark">Kejadian &amp; Dampak</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Daftar Kejadian</li>
             </ol>
         </nav>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="ov-badge teal"><span class="ov-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
         <h1 class="ov-title">Daftar <span class="accent">Kejadian</span></h1>
 
-        <div class="d-flex flex-wrap gap-2 mt-2 mb-3">
-            @foreach ($statusChips as $chip)
-                <span class="ov-chip {{ $chip['tone'] }}">{{ $chip['label'] }}</span>
-            @endforeach
-        </div>
+        @include('Ketangguhan-Bencana.filters')
 
         <div id="stageWilayah">
             <div class="df-banner d-flex justify-content-between align-items-center gap-3 flex-wrap mb-3">
@@ -72,7 +72,7 @@
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <input type="search" id="cariWilayah" class="df-search" placeholder="Cari kabupaten/kota">
-                <button type="button" class="df-toggle" id="onlyEv">Hanya wilayah dengan kejadian: aktif</button>
+                <button type="button" class="df-toggle" id="onlyEv" @if(isset($filters['active']['wilayah'])) hidden @endif>Hanya wilayah dengan kejadian: aktif</button>
                 <span class="ov-note">Urutkan:</span>
                 <div class="df-sorts" id="sorts">
                     <button type="button" data-sort="kejadian" class="on">Jumlah kejadian</button>
@@ -140,7 +140,7 @@
     <script>
         const wilayah = @json($wilayah);
         const kejadian = @json($kejadian);
-        const detailUrl = @json(route('ketangguhan-bencana.detail-kejadian', ['id' => '__ID__']));
+        const detailUrl = @json(route('ketangguhan-bencana.detail-kejadian', ['id' => '__ID__'] + $filters['active']));
 
         const fmt = (n) => Number(n).toLocaleString('id-ID');
         const rupiah = (s) => {
@@ -214,7 +214,7 @@
                 ['Meninggal', rows.reduce((a, r) => a + Number(r.korban.split('·')[0]), 0)],
                 ['Mengungsi', rows.reduce((a, r) => a + Number(r.korban.split('·')[3].replace(/\./g, '')), 0)],
                 ['Unit rusak', sum('unit')],
-                ['Kerugian', 'Rp ' + sum('kerugian').toLocaleString('id-ID') + ' M'],
+                ['Kerugian', 'Rp ' + sum('kerugian').toLocaleString('id-ID')],
             ].map(([l, v]) => `<span>${l}<br><b>${typeof v === 'number' ? fmt(v) : v}</b></span>`).join('');
         }
 
@@ -252,7 +252,7 @@
         document.getElementById('fJenis').insertAdjacentHTML('beforeend', jenis.map((j) => `<option>${j}</option>`).join(''));
         renderWilayah();
 
-        const awal = new URLSearchParams(window.location.search).get('wilayah');
+        const awal = new URLSearchParams(window.location.search).get('buka');
         if (awal === 'semua') bukaDaftar(null);
         else if (awal) bukaDaftar(awal);
     </script>

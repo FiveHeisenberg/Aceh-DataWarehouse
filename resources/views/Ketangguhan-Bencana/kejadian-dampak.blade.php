@@ -123,6 +123,10 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     @php
         $peak = fn (array $rows, string $key) => ($values = array_column($rows, $key)) ? max($values) : 0;
@@ -144,66 +148,25 @@
             return ($max > 0 && $value / $max >= 0.4) ? '#fff' : '#1f2937';
         };
 
-        $dmgMax = 0;
-        foreach ($damage as $d) {
-            $dmgMax = max($dmgMax, $d['ringan'] + $d['berat']);
-        }
     @endphp
 
     <div class="ov-wrap container-fluid py-3">
 
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview') }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Kejadian &amp; Dampak</li>
             </ol>
         </nav>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="ov-badge teal"><span class="ov-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
         <h1 class="ov-title">Kejadian <span class="accent">&amp; Dampak</span></h1>
 
-        <div class="ov-filter mt-3">
-            <div class="d-flex flex-wrap align-items-center gap-3 gap-lg-4">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPeriode">Periode</label>
-                    <select id="fPeriode" class="form-select form-select-sm">
-                        <option selected>{{ $filters['periode'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fBanding">Bandingkan dengan</label>
-                    <select id="fBanding" class="form-select form-select-sm">
-                        <option selected>{{ $filters['bandingkan'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPosisi">Posisi data per</label>
-                    <select id="fPosisi" class="form-select form-select-sm">
-                        <option selected>{{ $filters['posisi'] }}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fWilayah">Kabupaten/Kota</label>
-                    <select id="fWilayah" class="form-select form-select-sm">
-                        <option selected>{{ $filters['wilayah'] }}</option>
-                    </select>
-                </div>
-                <button type="button" class="ov-btn-ghost">Filter lainnya (3)</button>
-                <button type="button" class="ov-btn-ghost">Atur ulang</button>
-            </div>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2 mt-2 mb-3">
-            @foreach ($statusChips as $chip)
-                <span class="ov-chip {{ $chip['tone'] }}">{{ $chip['label'] }}</span>
-            @endforeach
-        </div>
+        @include('Ketangguhan-Bencana.filters')
 
         <div class="ov-card mb-3" style="background:#f3faf7;border-color:#d5eee6;">
             <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap p-3">
@@ -211,7 +174,7 @@
                     <div class="fw-bold" style="color:#0d7a70;">Telusuri kejadian per wilayah</div>
                     <div class="ov-note">Lihat dari daerah mana korban dan kerugian berasal, lalu buka rincian tiap kejadian.</div>
                 </div>
-                <a href="{{ route('ketangguhan-bencana.daftar-kejadian') }}" class="btn btn-sm text-white" style="background:#0d9488;font-weight:700;">Lihat Daftar Kejadian ›</a>
+                <a href="{{ route('ketangguhan-bencana.daftar-kejadian', $filters['active']) }}" class="btn btn-sm text-white" style="background:#0d9488;font-weight:700;">Lihat Daftar Kejadian ›</a>
             </div>
         </div>
 
@@ -238,6 +201,48 @@
             @endforeach
         </div>
 
+        <section class="ov-card mb-3">
+            <div class="ov-card-h">
+                <p class="ov-card-title">Kejadian per Kabupaten/Kota</p>
+                <p class="ov-card-sub">Pilih indikator untuk mengurutkan wilayah.</p>
+            </div>
+            <div class="ov-card-body">
+                @foreach (['kejadian' => 'Jumlah kejadian', 'meninggal' => 'Korban meninggal', 'kerugian' => 'Estimasi kerugian (Rp)'] as $key => $label)
+                    <button type="button" class="btn btn-sm btn-outline-success mb-2 {{ $loop->first ? 'active' : '' }}" data-metric="{{ $key }}">{{ $label }}</button>
+                @endforeach
+                <div class="row gx-4" id="districts"></div>
+            </div>
+        </section>
+        <script>
+        (() => {
+            const regions = @json($regions);
+            const buttons = document.querySelectorAll('[data-metric]');
+            const list = document.getElementById('districts');
+            function show(metric) {
+                buttons.forEach(button => button.classList.toggle('active', button.dataset.metric === metric));
+                regions.sort((a,b) => b[metric] - a[metric] || a.nama.localeCompare(b.nama));
+                const peak = Math.max(1, regions[0]?.[metric] || 0);
+                list.replaceChildren();
+                for (const region of regions) {
+                    const row = document.createElement('div');
+                    row.className = 'col-lg-6 d-flex gap-2 small align-items-center py-1';
+                    const name = document.createElement('span');
+                    name.textContent = region.nama;
+                    name.style.width = '40%';
+                    const track = document.createElement('div');
+                    track.className = 'progress flex-grow-1';
+                    track.style.height = '8px';
+                    const bar = document.createElement('div');
+                    bar.style.cssText = 'background:#2f4b78;width:' + (region[metric] / peak * 100) + '%';
+                    track.append(bar);
+                    row.append(name, track, Number(region[metric]).toLocaleString('id-ID'));
+                    list.append(row);
+                }
+            }
+            buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.metric)));
+            show('kejadian');
+        })();
+        </script>
         <div class="row g-3 mb-3">
             <div class="col-xl-6">
                 <div class="ov-card h-100">
@@ -330,12 +335,13 @@
                     </div>
                     <div class="ov-card-body pt-2">
                         @foreach ($damage as $d)
-                            @php $total = $d['ringan'] + $d['berat']; @endphp
+                            @php $total = $d['ringan'] + $d['berat'] + $d['total']; @endphp
                             <div class="ov-dmg-row">
                                 <div class="ov-dmg-name">{{ $d['objek'] }}</div>
-                                <div class="ov-dmg-bar" style="width: {{ round($total / $dmgMax * 100) }}%;">
-                                    <div class="ov-dmg-seg" style="width: {{ round($d['ringan'] / $total * 100) }}%; background: #e0a24a;"></div>
-                                    <div class="ov-dmg-seg" style="width: {{ round($d['berat'] / $total * 100) }}%; background: #c2410c;"></div>
+                                <div class="ov-dmg-bar">
+                                    @foreach (['ringan' => '#e0a24a', 'berat' => '#c2410c', 'total' => '#8f2119'] as $level => $color)
+                                        <div class="ov-dmg-seg" title="{{ ucfirst($level) }} {{ $d[$level] }}" style="width: {{ $d[$level] / max(1, $total) * 100 }}%; background: {{ $color }};"></div>
+                                    @endforeach
                                 </div>
                                 <div class="ov-dmg-val">{{ number_format($total, 0, ',', '.') }}</div>
                             </div>
@@ -343,6 +349,7 @@
                         <div class="ov-legend">
                             <span><i style="background:#e0a24a;"></i>rusak ringan</span>
                             <span><i style="background:#c2410c;"></i>rusak berat</span>
+                            <span><i style="background:#8f2119;"></i>rusak total</span>
                         </div>
                     </div>
                 </div>
@@ -359,7 +366,7 @@
                         <thead>
                             <tr>
                                 <th>Sumber</th>
-                                <th>Terakhir ETL</th>
+                                <th>Terakhir dimuat</th>
                                 <th class="text-center">Status</th>
                                 <th>Kelengkapan</th>
                                 <th>Dampak pada indikator</th>
@@ -379,9 +386,7 @@
                     </table>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-                    <button type="button" class="ov-btn-ghost">Lihat definisi KPI</button>
-                    <button type="button" class="ov-btn-ghost">Asal kolom sumber</button>
-                    <span class="ov-note ms-auto">Periode data: Mar 2024 – 30 Nov 2026 · Versi KPI: v1.3</span>
+                    @include('Ketangguhan-Bencana.guide')
                 </div>
             </div>
         </div>
@@ -407,47 +412,6 @@
             Chart.defaults.font.size = 11;
             Chart.defaults.color = '#64748b';
 
-            const runningIndex = berat.labels.length - 1;
-            const runningPlugin = {
-                id: 'runningBand',
-                afterDraw(chart) {
-                    const { ctx, chartArea, scales } = chart;
-                    const x = scales.x.getPixelForValue(runningIndex);
-                    const prev = scales.x.getPixelForValue(runningIndex - 1);
-                    const left = (prev + x) / 2;
-                    ctx.save();
-                    ctx.fillStyle = 'rgba(253, 246, 231, .7)';
-                    ctx.fillRect(left, chartArea.top, chartArea.right - left, chartArea.bottom - chartArea.top);
-                    ctx.fillStyle = '#a86b12';
-                    ctx.font = '10px Segoe UI';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('berjalan', x, chartArea.bottom - 4);
-                    ctx.restore();
-                },
-            };
-
-            const classLine = {
-                id: 'classLine',
-                afterDraw(chart) {
-                    const { ctx, chartArea, scales } = chart;
-                    const idx = berat.labels.indexOf("Q1'25");
-                    if (idx < 0) return;
-                    const x = (scales.x.getPixelForValue(idx) + scales.x.getPixelForValue(idx - 1)) / 2;
-                    ctx.save();
-                    ctx.strokeStyle = '#d99a2b';
-                    ctx.setLineDash([3, 3]);
-                    ctx.beginPath();
-                    ctx.moveTo(x, chartArea.top);
-                    ctx.lineTo(x, chartArea.bottom);
-                    ctx.stroke();
-                    ctx.fillStyle = '#a86b12';
-                    ctx.font = '10px Segoe UI';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('klasifikasi v2', x, chartArea.top + 10);
-                    ctx.restore();
-                },
-            };
-
             new Chart(document.getElementById('beratChart'), {
                 type: 'bar',
                 data: {
@@ -463,6 +427,7 @@
                             categoryPercentage: 0.7,
                             order: 2,
                         },
+                        @if (count($filters['years']) > 1)
                         {
                             type: 'line',
                             label: 'Tahun sebelumnya',
@@ -475,6 +440,7 @@
                             spanGaps: true,
                             order: 1,
                         },
+                        @endif
                     ],
                 },
                 options: {
@@ -483,13 +449,12 @@
                     layout: { padding: { top: 14 } },
                     scales: {
                         x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-                        y: { beginAtZero: true, max: 2, ticks: { stepSize: 1, precision: 0 }, grid: { color: '#eef2f7' } },
+                        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef2f7' } },
                     },
                     plugins: {
                         legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, pointStyle: 'rectRounded', padding: 12 } },
                     },
                 },
-                plugins: [runningPlugin, classLine],
             });
 
             new Chart(document.getElementById('meninggalChart'), {
@@ -507,6 +472,7 @@
                             pointHoverRadius: 4,
                             tension: 0.25,
                         },
+                        @if (count($filters['years']) > 1)
                         {
                             label: 'Tahun sebelumnya',
                             data: meninggal.previous,
@@ -517,6 +483,7 @@
                             tension: 0.25,
                             spanGaps: true,
                         },
+                        @endif
                     ],
                 },
                 options: {
@@ -526,13 +493,12 @@
                     interaction: { mode: 'index', intersect: false },
                     scales: {
                         x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-                        y: { beginAtZero: true, max: 14, ticks: { stepSize: 4 }, grid: { color: '#eef2f7' } },
+                        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef2f7' } },
                     },
                     plugins: {
                         legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 12 } },
                     },
                 },
-                plugins: [runningPlugin, classLine],
             });
 
             const jenisWarna = {
