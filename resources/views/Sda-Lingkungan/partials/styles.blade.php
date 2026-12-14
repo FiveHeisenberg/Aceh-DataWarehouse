@@ -33,16 +33,6 @@
         color: #94a3b8;
     }
 
-    .sda-kpi .kpi-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 18px;
-    }
-
     .sda-chart {
         min-height: 300px;
     }

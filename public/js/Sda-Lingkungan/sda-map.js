@@ -156,10 +156,15 @@
             return center || bboxCenter;
         };
 
-        const snap = (kabupaten, point) => {
+        const findFeature = (kabupaten) => {
             const key = norm(kabupaten);
-            const feature = features.find((item) => item.nama === key)
+
+            return features.find((item) => item.nama === key)
                 || features.find((item) => item.nama && key && (item.nama.includes(key) || key.includes(item.nama)));
+        };
+
+        const snap = (kabupaten, point) => {
+            const feature = findFeature(kabupaten);
 
             if (!feature || !feature.polygons.length) return point;
 
@@ -177,7 +182,16 @@
             return landPoint(largest);
         };
 
-        return { contains, snap, features };
+        // null = kabupaten tidak ada di GeoJSON, jadi titik tidak bisa diverifikasi.
+        const inKabupaten = (kabupaten, point) => {
+            const feature = findFeature(kabupaten);
+
+            if (!feature) return null;
+
+            return feature.polygons.some((rings) => pointInPolygon(point, rings));
+        };
+
+        return { contains, snap, features, inKabupaten };
     }
 
     function initStasiun() {
@@ -189,9 +203,15 @@
         const rows = dataEl ? JSON.parse(dataEl.textContent || "[]") : [];
         const ikaEl = document.getElementById("data-peta-ika");
         const ikuEl = document.getElementById("data-peta-iku");
-        const ikaValues = new Map(Object.entries(ikaEl ? JSON.parse(ikaEl.textContent || "{}") : {}).map(([k, v]) => [norm(k), Number(v) || 0]));
-        const ikuValues = new Map(Object.entries(ikuEl ? JSON.parse(ikuEl.textContent || "{}") : {}).map(([k, v]) => [norm(k), Number(v) || 0]));
-        const hasChoropleth = ikaValues.size > 0 || ikuValues.size > 0;
+        // Skor null/kosong sengaja dibuang agar kabupaten tanpa sampel tetap berwarna
+        // "Tanpa data", bukan 0 (0 akan terbaca sebagai skor perlu perhatian).
+        const toScoreMap = (el) => new Map(
+            Object.entries(el ? JSON.parse(el.textContent || "{}") : {})
+                .filter(([, value]) => value !== null && value !== "" && isFinite(Number(value)))
+                .map(([key, value]) => [norm(key), Number(value)])
+        );
+        const scoreMaps = { ika: toScoreMap(ikaEl), iku: toScoreMap(ikuEl) };
+        const hasChoropleth = scoreMaps.ika.size > 0 || scoreMaps.iku.size > 0;
 
         if (!rows.length && !hasChoropleth) return;
 
@@ -207,13 +227,14 @@
         const choropleth = { ika: null, iku: null };
         let activeFilter = "all";
         let activeMode = "stasiun";
+        let activeWilayah = "";
         let boundaryLayer = null;
 
         const scoreBuckets = [
-            { min: 80, color: "#0e7c6b", label: "Baik (\u226580)" },
-            { min: 60, color: "#7dbe8d", label: "Sedang (60\u201379)" },
-            { min: 40, color: "#f0a54a", label: "Rendah (40\u201359)" },
-            { min: 0.0001, color: "#c0503b", label: "Perlu perhatian (<40)" },
+            { min: 80, color: "#0e7c6b", label: "Baik" },
+            { min: 60, color: "#7dbe8d", label: "Sedang" },
+            { min: 40, color: "#f0a54a", label: "Rendah" },
+            { min: 0.0001, color: "#c0503b", label: "Perlu perhatian" },
         ];
         const emptyColor = "#e2e8f0";
         const scoreColor = (value) => {
@@ -228,8 +249,8 @@
         const subtitleEl = document.getElementById("petaSdaSubtitle");
         const subtitles = {
             stasiun: "Titik stasiun air & udara beserta kabupaten/kota-nya",
-            ika: "Choropleth skor IKA per kabupaten/kota (makin gelap makin baik)",
-            iku: "Choropleth skor IKU per kabupaten/kota (makin gelap makin baik)",
+            ika: "Warna kabupaten = skor IKA, titik = stasiun pantau",
+            iku: "Warna kabupaten = skor IKU, titik = stasiun pantau",
         };
         const setSubtitle = (mode) => {
             if (subtitleEl && subtitles[mode]) subtitleEl.textContent = subtitles[mode];
@@ -242,7 +263,7 @@
                     fill="${color}"/>
             </svg>`;
 
-        const popupHtml = (row, snapped) => {
+        const popupHtml = (row, note) => {
             const lines = [
                 `<strong>${escapeHtml(row.nama)}</strong>`,
                 `${escapeHtml(row.jenis)} &middot; ${escapeHtml(row.kabupaten)}`,
@@ -273,14 +294,14 @@
                 }
             }
 
-            if (snapped) {
-                lines.push('<em style="color:#94a3b8;font-size:11px">Posisi disesuaikan ke daratan</em>');
+            if (note) {
+                lines.push(`<em style="color:#94a3b8;font-size:11px">${escapeHtml(note)}</em>`);
             }
 
             return lines.join("<br>");
         };
 
-        const addMarker = (row, point, snapped) => {
+        const addMarker = (row, point, note) => {
             const jenis = row.jenis === "Udara" ? "Udara" : "Air";
 
             const marker = L.marker(point, {
@@ -296,14 +317,24 @@
             });
 
             marker._jenis = jenis;
-            marker.bindPopup(popupHtml(row, snapped));
+            marker._wilayahNorm = norm(row.kabupaten);
+            marker.bindPopup(popupHtml(row, note));
             markersByJenis[jenis].push(marker);
+        };
+
+        // Titik stasiun memakai dua state yang sama di semua mode: filter jenis
+        // (Semua/Air/Udara) dan kabupaten terpilih pada dropdown peta.
+        const markerVisible = (marker) => {
+            const allowed = activeFilter === "all" || activeFilter === marker._jenis;
+            const inWilayah = !activeWilayah || marker._wilayahNorm === activeWilayah;
+
+            return allowed && inWilayah;
         };
 
         const syncMarkers = () => {
             Object.keys(markersByJenis).forEach((jenis) => {
                 markersByJenis[jenis].forEach((marker) => {
-                    const show = activeMode === "stasiun" && (activeFilter === "all" || activeFilter === jenis);
+                    const show = markerVisible(marker);
 
                     if (show && !map.hasLayer(marker)) marker.addTo(map);
                     if (!show && map.hasLayer(marker)) map.removeLayer(marker);
@@ -325,77 +356,80 @@
             const div = document.getElementById("sdaMapLegend");
             if (!div) return;
 
+            const pinRows = `
+                <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Air.fill, 11, 15)} ${styleUrls.Air.label}</div>
+                <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Udara.fill, 11, 15)} ${styleUrls.Udara.label}</div>
+            `;
+
             if (activeMode === "stasiun") {
                 div.innerHTML = `
                     <div class="sda-map-legend-title">Jenis stasiun</div>
-                    <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Air.fill, 11, 15)} ${styleUrls.Air.label}</div>
-                    <div style="display:flex;align-items:center;gap:.4rem;">${pinSvg(styleUrls.Udara.fill, 11, 15)} ${styleUrls.Udara.label}</div>
+                    ${pinRows}
                 `;
             } else {
                 div.innerHTML = `
                     <div class="sda-map-legend-title">${activeMode === "ika" ? "Skor IKA" : "Skor IKU"}</div>
                     ${scoreBuckets.map((b) => `<div><span class="sda-map-legend-swatch" style="background:${b.color}"></span>${b.label}</div>`).join("")}
                     <div><span class="sda-map-legend-swatch" style="background:${emptyColor}"></span>Tanpa data</div>
+                    <div class="mt-1 pt-1" style="border-top:1px solid #e2e8f0;">${pinRows}</div>
                 `;
             }
         };
 
         const filterWrap = document.querySelector("[data-station-filters]");
         const mapWilayahFilter = document.getElementById("filterMapWilayah");
-        let activeWilayah = "";
 
-        const filterByWilayah = (wilayah) => {
-            activeWilayah = norm(wilayah);
-            if (activeWilayah) {
-                markersByJenis.Air.forEach((marker) => {
-                    const show = (marker._wilayahNorm || "") === activeWilayah;
-                    if (show && !map.hasLayer(marker)) marker.addTo(map);
-                    if (!show && map.hasLayer(marker)) map.removeLayer(marker);
-                });
-                markersByJenis.Udara.forEach((marker) => {
-                    const show = (marker._wilayahNorm || "") === activeWilayah;
-                    if (show && !map.hasLayer(marker)) marker.addTo(map);
-                    if (!show && map.hasLayer(marker)) map.removeLayer(marker);
-                });
-            } else {
-                syncMarkers();
-            }
+        // Gaya poligon dipakai bersama oleh layer choropleth dan saat mouseout,
+        // supaya highlight kabupaten terpilih tidak hilang setelah hover.
+        const polygonStyle = (feature) => {
+            const nama = norm(feature && feature.properties && feature.properties.nama);
+            const isSelected = Boolean(activeWilayah) && nama === activeWilayah;
 
-            // Update choropleth to highlight selected wilayah
+            return {
+                weight: isSelected ? 3 : 1.2,
+                color: isSelected ? "#0f172a" : "rgba(255, 255, 255, .9)",
+                fillOpacity: isSelected ? 0.95 : 0.82,
+            };
+        };
+
+        const syncChoropleth = () => {
             ["ika", "iku"].forEach((key) => {
-                if (choropleth[key]) {
-                    choropleth[key].eachLayer((layer) => {
-                        const nama = (layer.feature && layer.feature.properties && layer.feature.properties.nama) || "";
-                        const isSelected = activeWilayah && norm(nama) === activeWilayah;
-                        layer.setStyle({
-                            weight: isSelected ? 3 : 1.2,
-                            color: isSelected ? "#0f172a" : "rgba(255, 255, 255, .9)",
-                            fillOpacity: isSelected ? 0.95 : 0.82,
-                        });
-                    });
-                }
+                const layer = choropleth[key];
+                if (!layer) return;
+
+                const show = activeMode === key;
+                if (show && !map.hasLayer(layer)) layer.addTo(map);
+                if (!show && map.hasLayer(layer)) map.removeLayer(layer);
+
+                layer.eachLayer((polygon) => polygon.setStyle(polygonStyle(polygon.feature)));
             });
+        };
+
+        // Satu titik render untuk titik + poligon: mode, jenis stasiun, dan wilayah
+        // selalu dihitung bersama sehingga tidak ada lapisan yang saling menimpa.
+        const render = () => {
+            syncMarkers();
+            syncChoropleth();
+        };
+
+        const setFilter = (filter) => {
+            activeFilter = filter || "all";
+
+            if (filterWrap) {
+                filterWrap.querySelectorAll("[data-station-filter]").forEach((btn) => {
+                    btn.classList.toggle("is-active", (btn.dataset.stationFilter || "all") === activeFilter);
+                });
+            }
         };
 
         const applyMode = (mode) => {
             activeMode = mode;
 
-            ["ika", "iku"].forEach((key) => {
-                if (choropleth[key] && map.hasLayer(choropleth[key])) map.removeLayer(choropleth[key]);
-            });
+            // Default jenis mengikuti mode: IKA tampil bersama stasiun air, IKU bersama
+            // stasiun udara. Tombol Semua/Air/Udara tetap bisa menimpa pilihan ini.
+            setFilter(mode === "ika" ? "Air" : mode === "iku" ? "Udara" : "all");
 
-            if (mode === "stasiun") {
-                if (activeWilayah) filterByWilayah(activeWilayah);
-                else syncMarkers();
-            } else {
-                syncMarkers();
-                if (choropleth[mode]) choropleth[mode].addTo(map);
-            }
-
-            if (filterWrap) {
-                filterWrap.style.display = mode === "stasiun" ? "flex" : "none";
-            }
-
+            render();
             updateLegend();
             setSubtitle(mode);
         };
@@ -406,9 +440,11 @@
                 button.addEventListener("click", () => {
                     const mode = button.dataset.mapMode || "stasiun";
                     if (mode === activeMode) return;
+
                     modeWrap.querySelectorAll("[data-map-mode]").forEach((btn) => {
                         btn.classList.toggle("is-active", btn === button);
                     });
+
                     applyMode(mode);
                 });
             });
@@ -417,38 +453,16 @@
         if (filterWrap) {
             filterWrap.querySelectorAll("[data-station-filter]").forEach((button) => {
                 button.addEventListener("click", () => {
-                    filterWrap.querySelectorAll("[data-station-filter]").forEach((btn) => {
-                        btn.classList.toggle("is-active", btn === button);
-                    });
-
-                    activeFilter = button.dataset.stationFilter || "all";
-                    syncMarkers();
+                    setFilter(button.dataset.stationFilter || "all");
+                    render();
                 });
             });
         }
 
         if (mapWilayahFilter) {
             mapWilayahFilter.addEventListener("change", () => {
-                const wilayah = mapWilayahFilter.value;
-                if (wilayah === "") {
-                    activeWilayah = "";
-                    if (activeMode === "stasiun") syncMarkers();
-                    else {
-                        ["ika", "iku"].forEach((key) => {
-                            if (choropleth[key]) {
-                                choropleth[key].eachLayer((layer) => {
-                                    layer.setStyle({
-                                        weight: 1.2,
-                                        color: "rgba(255, 255, 255, .9)",
-                                        fillOpacity: 0.82,
-                                    });
-                                });
-                            }
-                        });
-                    }
-                } else {
-                    filterByWilayah(wilayah);
-                }
+                activeWilayah = norm(mapWilayahFilter.value);
+                render();
             });
         }
 
@@ -458,31 +472,35 @@
                 const lng = Number(row.lng);
                 if (!isFinite(lat) || !isFinite(lng) || lat === 0 || lng === 0) return;
 
-                const inside = land ? land.contains([lat, lng]) : true;
-                const point = inside ? [lat, lng] : land.snap(row.kabupaten, [lat, lng]);
+                const point = [lat, lng];
+                let target = point;
+                let note = null;
 
-                addMarker(row, point, !inside);
-            });
-
-            // Store normalized wilayah on markers for filtering
-            Object.keys(markersByJenis).forEach((jenis) => {
-                markersByJenis[jenis].forEach((marker) => {
-                    const row = rows.find((r) => r.nama === marker.getPopup().getContent().match(/<strong>([^<]+)<\/strong>/)?.[1]);
-                    if (row && row.kabupaten) {
-                        marker._wilayahNorm = norm(row.kabupaten);
+                if (land) {
+                    if (!land.contains(point)) {
+                        // Di luar daratan: tarik ke kabupaten pada label stasiun.
+                        target = land.snap(row.kabupaten, point);
+                        note = "Posisi disesuaikan ke daratan";
+                    } else if (land.inKabupaten(row.kabupaten, point) === false) {
+                        // Koordinat GPS jatuh di kabupaten lain daripada label desa stasiun.
+                        // Pin ditarik ke kabupaten labelnya supaya tidak terbaca milik
+                        // kabupaten lain (dan skornya tetap cocok dengan popup).
+                        target = land.snap(row.kabupaten, point);
+                        note = `Posisi disesuaikan ke ${row.kabupaten}`;
                     }
-                });
+                }
+
+                if (target[0] === point[0] && target[1] === point[1]) note = null;
+
+                addMarker(row, target, note);
             });
 
             syncMarkers();
         };
 
         const buildChoropleth = (geojson, values, label) => L.geoJSON(geojson, {
-            style: (feature) => ({
-                color: "rgba(255, 255, 255, .9)",
-                weight: 1.2,
+            style: (feature) => Object.assign(polygonStyle(feature), {
                 fillColor: scoreColor(values.get(norm(feature.properties && feature.properties.nama))),
-                fillOpacity: 0.82,
             }),
             onEachFeature: (feature, layer) => {
                 const nama = (feature.properties && feature.properties.nama) || "-";
@@ -497,7 +515,7 @@
                         event.target.bringToFront();
                     },
                     mouseout: (event) => {
-                        event.target.setStyle({ weight: 1.2, color: "rgba(255, 255, 255, .9)", fillOpacity: 0.82 });
+                        event.target.setStyle(polygonStyle(event.target.feature));
                     },
                 });
             },
@@ -517,8 +535,8 @@
                 }).addTo(map);
 
                 if (hasChoropleth) {
-                    choropleth.ika = buildChoropleth(geojson, ikaValues, "IKA");
-                    choropleth.iku = buildChoropleth(geojson, ikuValues, "IKU");
+                    choropleth.ika = buildChoropleth(geojson, scoreMaps.ika, "IKA");
+                    choropleth.iku = buildChoropleth(geojson, scoreMaps.iku, "IKU");
                 }
 
                 drawRows(buildLandIndex(geojson));

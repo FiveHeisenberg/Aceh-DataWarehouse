@@ -45,76 +45,61 @@
 
     <div class="container-fluid py-3">
 
-        <div class="d-flex justify-content-between align-items-start mb-2">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small mb-0">
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">SDA &amp; Lingkungan</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Kualitas Air &amp; Udara</li>
-                </ol>
-            </nav>
-            <div class="d-flex align-items-center gap-2">
-                <select id="filterWilayah" class="form-select form-select-sm w-auto" aria-label="Filter wilayah">
-                    <option value="">Semua Kabupaten/Kota</option>
-                    @foreach ($wilayahList as $w)
-                        <option value="{{ $w }}" @selected($wilayahFilter === $w)>{{ $w }}</option>
-                    @endforeach
-                </select>
-                <select id="filterTahun" class="form-select form-select-sm w-auto" aria-label="Filter tahun">
-                    @forelse ($tahunList as $t)
-                        <option value="{{ $t }}" @selected((int) $t === (int) $tahun)>{{ $t }}</option>
-                    @empty
-                        <option value="{{ $tahun }}">{{ $tahun }}</option>
-                    @endforelse
-                </select>
-            </div>
-        </div>
-
-        <h2 class="fw-bold mb-1">Kualitas Air &amp; Udara</h2>
-        <p class="sda-note mb-3">
-            IKA &amp; IKU adalah skor ringkas 0–100 yang diturunkan dari status mutu air dan kategori ISPU udara,
-            bukan indeks resmi pemerintah. Angka mentah tetap tampil pada grafik dan tabel.
-            @if ($wilayahFilter)
-                <span class="d-block mt-1 text-secondary"><i class="bi bi-funnel"></i> Difilter ke {{ $wilayahFilter }}.</span>
-            @endif
-        </p>
+        @include('Sda-Lingkungan.partials.filter-bar', [
+            'action' => route('sda-lingkungan.kualitas-air-udara'),
+            'title' => 'Kualitas Air & Udara',
+            'subtitle' => 'IKA & IKU adalah skor ringkas 0-100 dari status mutu air dan kategori ISPU udara, bukan indeks resmi pemerintah.',
+            'tahunList' => $tahunList,
+            'tahun' => $tahun,
+            'kategoriList' => $kategoriList,
+            'kategori' => $kategori,
+            'wilayahList' => $wilayahList,
+            'wilayah' => $wilayahAktif,
+        ])
 
         {{-- KPI --}}
         <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Air (IKA)
+                <div class="sda-kpi">
+                    <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Air (IKA)
+                        @if ($ikaBadge)
                             <span class="sda-badge" style="background:{{ $ikaBadge['bg'] }};color:{{ $ikaBadge['color'] }};">{{ $ikaBadge['label'] }}</span>
-                            <button type="button" class="btn btn-link p-0 text-muted" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikaFormula }}" aria-label="Rumus IKA"><i class="bi bi-info-circle"></i></button>
-                        </div>
-                        <div class="kpi-value">{{ number_format($ika, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span></div>
-                        <div class="kpi-sub">Rata-rata status mutu {{ $tahun }}</div>
+                        @endif
+                        <button type="button" class="btn btn-link p-0" style="color:#111827;" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikaFormula }}" aria-label="Rumus IKA"><i class="bi bi-info-circle"></i></button>
                     </div>
-                    <span class="kpi-icon" style="background:#e6f5f1;color:#0e7c6b;"><i class="bi bi-droplet-half"></i></span>
+                    <div class="kpi-value">
+                        @if ($ika === null)
+                            <span class="text-muted">&ndash;</span>
+                        @else
+                            {{ number_format($ika, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span>
+                        @endif
+                    </div>
+                    <div class="kpi-sub">Rata-rata status mutu {{ $tahun }}</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Udara (IKU)
+                <div class="sda-kpi">
+                    <div class="kpi-label d-flex align-items-center gap-2 flex-wrap">Indeks Kualitas Udara (IKU)
+                        @if ($ikuBadge)
                             <span class="sda-badge" style="background:{{ $ikuBadge['bg'] }};color:{{ $ikuBadge['color'] }};">{{ $ikuBadge['label'] }}</span>
-                            <button type="button" class="btn btn-link p-0 text-muted" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikuFormula }}" aria-label="Rumus IKU"><i class="bi bi-info-circle"></i></button>
-                        </div>
-                        <div class="kpi-value">{{ number_format($iku, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span></div>
-                        <div class="kpi-sub">Rata-rata kategori ISPU {{ $tahun }}</div>
+                        @endif
+                        <button type="button" class="btn btn-link p-0" style="color:#111827;" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $ikuFormula }}" aria-label="Rumus IKU"><i class="bi bi-info-circle"></i></button>
                     </div>
-                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-wind"></i></span>
+                    <div class="kpi-value">
+                        @if ($iku === null)
+                            <span class="text-muted">&ndash;</span>
+                        @else
+                            {{ number_format($iku, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Poin</span>
+                        @endif
+                    </div>
+                    <div class="kpi-sub">Rata-rata kategori ISPU {{ $tahun }}</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Stasiun Pantau</div>
-                        <div class="kpi-value">{{ number_format($totalStasiun, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Stasiun</span></div>
-                        <div class="kpi-sub">{{ $stasiunAir }} stasiun air &middot; {{ $stasiunUdara }} stasiun udara</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#fdf1e3;color:#c2761a;"><i class="bi bi-broadcast-pin"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Stasiun Pantau</div>
+                    <div class="kpi-value">{{ number_format($totalStasiun, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Stasiun</span></div>
+                    <div class="kpi-sub">{{ $stasiunAir }} stasiun air &middot; {{ $stasiunUdara }} stasiun udara</div>
                 </div>
             </div>
         </div>
@@ -140,8 +125,8 @@
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <div class="sda-map-filters" data-map-mode>
                                 <button type="button" class="sda-filter-btn is-active" data-map-mode="stasiun">Stasiun</button>
-                                <button type="button" class="sda-filter-btn" data-map-mode="ika">IKA</button>
-                                <button type="button" class="sda-filter-btn" data-map-mode="iku">IKU</button>
+                                <button type="button" class="sda-filter-btn" data-map-mode="ika">IKA + Stasiun</button>
+                                <button type="button" class="sda-filter-btn" data-map-mode="iku">IKU + Stasiun</button>
                             </div>
                             @if (count($stasiun))
                                 <div class="sda-map-filters" data-station-filters>
@@ -304,31 +289,6 @@
             const $ = (id) => document.getElementById(id);
             const num = (n) => Number(n).toLocaleString('id-ID');
 
-            // Filter wilayah & tahun
-            function navigateFilter(key, value) {
-                const url = new URL(window.location.href);
-                if (value === null || value === '') {
-                    url.searchParams.delete(key);
-                } else {
-                    url.searchParams.set(key, value);
-                }
-                window.location.href = url.toString();
-            }
-
-            const filterTahun = $('filterTahun');
-            if (filterTahun) {
-                filterTahun.addEventListener('change', function () {
-                    navigateFilter('tahun', this.value);
-                });
-            }
-
-            const filterWilayah = $('filterWilayah');
-            if (filterWilayah) {
-                filterWilayah.addEventListener('change', function () {
-                    navigateFilter('wilayah', this.value);
-                });
-            }
-
             const base = {
                 chart: { toolbar: { show: false }, fontFamily: 'Segoe UI, sans-serif' },
                 dataLabels: { enabled: false },
@@ -389,7 +349,7 @@
                             { name: 'IKU', data: data.iku },
                         ],
                         chart: { ...base.chart, type: 'line', height: 380 },
-                        colors: ['#0e7c6b', '#2f6fed'],
+                        colors: ['#0EA5E9', '#F59E0B'],
                         stroke: { curve: 'smooth', width: 2.5, connectNulls: false },
                         markers: { size: 4 },
                         xaxis: { categories: categories },
@@ -434,7 +394,7 @@
                         { name: 'IKU', data: rows.map((r) => r.iku) },
                     ],
                     chart: { ...base.chart, type: 'bar', height: 300 },
-                    colors: ['#0e7c6b', '#c4cbd6'],
+                    colors: ['#0EA5E9', '#F59E0B'],
                     plotOptions: { bar: { columnWidth: '55%', borderRadius: 4 } },
                     xaxis: { categories: rows.map((r) => r.nama.replace(/^Kabupaten\s+/i, 'Kab. ').replace(/^Kota\s+/i, '')) },
                     yaxis: { min: 0, max: 100 },
@@ -520,6 +480,11 @@
             function buildDonut(data, detailHandler) {
                 if (!donutEl) return;
                 if (donutChart) donutChart.destroy();
+
+                if (!data || !data.length) {
+                    donutEl.innerHTML = '<div class="sda-empty">Tidak ada sampel untuk filter yang dipilih.</div>';
+                    return;
+                }
 
                 donutChart = new ApexCharts(donutEl, {
                     ...base,

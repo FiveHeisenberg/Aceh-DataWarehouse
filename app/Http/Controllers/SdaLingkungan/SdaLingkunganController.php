@@ -106,6 +106,38 @@ class SdaLingkunganController extends Controller
         };
     }
 
+    /** Daftar kabupaten/kota untuk dropdown filter (satu nilai per wilayah). */
+    private function wilayahList($db): array
+    {
+        return $db->table('dwh.dim_sda_wilayah')
+            ->select('nama_kabupaten_kota')
+            ->whereNotNull('nama_kabupaten_kota')
+            ->distinct()
+            ->orderBy('nama_kabupaten_kota')
+            ->pluck('nama_kabupaten_kota')
+            ->map(fn ($w) => trim((string) $w))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** Kategori aktif dari query string, divalidasi terhadap daftar yang tersedia. */
+    private function kategoriAktif(Request $request, array $daftar): string
+    {
+        $kategori = trim((string) $request->query('kategori', 'Semua'));
+
+        return $kategori !== '' && in_array($kategori, $daftar, true) ? $kategori : 'Semua';
+    }
+
+    /** Wilayah aktif dari query string; "Semua" berarti tanpa filter. */
+    private function wilayahAktif(Request $request, array $daftar): string
+    {
+        $wilayah = trim((string) $request->query('wilayah', 'Semua'));
+
+        return $wilayah !== '' && in_array($wilayah, $daftar, true) ? $wilayah : 'Semua';
+    }
+
     // =====================================================================
     // 1. KUALITAS AIR & UDARA
     // =====================================================================
@@ -115,18 +147,31 @@ class SdaLingkunganController extends Controller
         $tahunList = $this->tahunList($db);
         $tahun = $this->tahunAktif($request, $tahunList);
 
-        $wilayahList = $db->table('dwh.dim_sda_wilayah')
-            ->select('nama_kabupaten_kota')
-            ->whereNotNull('nama_kabupaten_kota')
-            ->distinct()
-            ->orderBy('nama_kabupaten_kota')
-            ->pluck('nama_kabupaten_kota')
-            ->all();
+        $wilayahList = $this->wilayahList($db);
+        $wilayahAktif = $this->wilayahAktif($request, $wilayahList);
+        $wilayahFilter = $wilayahAktif === 'Semua' ? null : $wilayahAktif;
 
-        $wilayahFilter = $request->query('wilayah');
-        if ($wilayahFilter !== null && ! in_array($wilayahFilter, $wilayahList, true)) {
-            $wilayahFilter = null;
-        }
+        // Kategori = gabungan status mutu air dan kategori ISPU udara. Satu nilai hanya
+        // bermakna untuk satu jenis pengukuran, jadi filter dipasang per tabel fakta:
+        // saat kategori air dipilih, sisi udara dikosongkan (KPI IKU tampil "-") supaya
+        // angka dari dimensi lain tidak terbaca sebagai hasil filter.
+        $kategoriAirList = $db->table('dwh.fact_sda_kualitas_air')
+            ->select('status_mutu')->distinct()->pluck('status_mutu')
+            ->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
+        $kategoriUdaraList = $db->table('dwh.fact_sda_kualitas_udara')
+            ->select('kategori_ispu')->distinct()->pluck('kategori_ispu')
+            ->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
+        $kategoriList = collect($kategoriAirList)->merge($kategoriUdaraList)->unique()->sort()->values()->all();
+        $kategori = $this->kategoriAktif($request, $kategoriList);
+        $kategoriAir = in_array($kategori, $kategoriAirList, true) ? $kategori : null;
+        $kategoriUdara = in_array($kategori, $kategoriUdaraList, true) ? $kategori : null;
+
+        $faktaAir = $db->table('dwh.fact_sda_kualitas_air')
+            ->when($kategoriAir !== null, fn ($q) => $q->where('status_mutu', $kategoriAir))
+            ->when($kategoriUdara !== null, fn ($q) => $q->whereRaw('1 = 0'));
+        $faktaUdara = $db->table('dwh.fact_sda_kualitas_udara')
+            ->when($kategoriUdara !== null, fn ($q) => $q->where('kategori_ispu', $kategoriUdara))
+            ->when($kategoriAir !== null, fn ($q) => $q->whereRaw('1 = 0'));
 
         // $wilayahAll dipakai untuk peta choropleth (butuh seluruh kabupaten),
         // $wilayah versi ter-filter dipakai untuk KPI/grafik/tabel.
@@ -144,33 +189,44 @@ class SdaLingkunganController extends Controller
         $airScore = $this->airScoreSql();
 
         // ---- Skor rata-rata tahun aktif ----
-        $ika = (float) $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+        $ikaNilai = $db->query()->fromSub($wilayah, 'w')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->selectRaw("$waterScore as nilai")
             ->value('nilai');
 
-        $iku = (float) $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+        $ikuNilai = $db->query()->fromSub($wilayah, 'w')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->selectRaw("$airScore as nilai")
             ->value('nilai');
 
-        $ikaBadge = $this->scoreBadge($ika);
-        $ikuBadge = $this->scoreBadge($iku);
+        // null = tidak ada sampel pada irisan filter aktif; view menampilkannya sebagai "-".
+        $ika = $ikaNilai === null ? null : (float) $ikaNilai;
+        $iku = $ikuNilai === null ? null : (float) $ikuNilai;
+
+        $ikaBadge = $ika === null ? null : $this->scoreBadge($ika);
+        $ikuBadge = $iku === null ? null : $this->scoreBadge($iku);
 
         // ---- Stasiun pantau ----
-        $totalStasiun = (int) $db->table('dwh.dim_sda_stasiun_pantau')->count();
-        $stasiunAir = (int) $db->table('dwh.dim_sda_stasiun_pantau')
-            ->whereRaw("LOWER(COALESCE(jenis_stasiun, '')) LIKE '%air%'")->count();
-        $stasiunUdara = (int) $db->table('dwh.dim_sda_stasiun_pantau')
-            ->whereRaw("LOWER(COALESCE(jenis_stasiun, '')) LIKE '%udara%'")->count();
+        $stasiunBase = $db->table('dwh.dim_sda_stasiun_pantau as s');
+        if ($wilayahFilter) {
+            $stasiunBase->join('dwh.dim_sda_wilayah as ws', 'ws.id_desa', '=', 's.id_desa')
+                ->where('ws.nama_kabupaten_kota', $wilayahFilter);
+        }
+        $totalStasiun = (int) (clone $stasiunBase)->distinct()->count('s.stasiun_key');
+        $stasiunAir = (int) (clone $stasiunBase)
+            ->whereRaw("LOWER(COALESCE(s.jenis_stasiun, '')) LIKE '%air%'")
+            ->distinct()->count('s.stasiun_key');
+        $stasiunUdara = (int) (clone $stasiunBase)
+            ->whereRaw("LOWER(COALESCE(s.jenis_stasiun, '')) LIKE '%udara%'")
+            ->distinct()->count('s.stasiun_key');
 
         // ---- Per kabupaten/kota ----
         $ikaRows = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('w.nama_kabupaten_kota as nama', DB::raw("$waterScore as nilai"))
@@ -178,7 +234,7 @@ class SdaLingkunganController extends Controller
             ->get()->keyBy('nama');
 
         $ikuRows = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('w.nama_kabupaten_kota as nama', DB::raw("$airScore as nilai"))
@@ -188,8 +244,8 @@ class SdaLingkunganController extends Controller
         $perKabupaten = collect($ikaRows->keys())->merge($ikuRows->keys())->unique()->values()
             ->map(fn ($nama) => [
                 'nama' => $nama,
-                'ika' => round((float) ($ikaRows[$nama]->nilai ?? 0), 1),
-                'iku' => round((float) ($ikuRows[$nama]->nilai ?? 0), 1),
+                'ika' => isset($ikaRows[$nama]) ? round((float) $ikaRows[$nama]->nilai, 1) : null,
+                'iku' => isset($ikuRows[$nama]) ? round((float) $ikuRows[$nama]->nilai, 1) : null,
             ])
             ->sortByDesc('ika')
             ->values()
@@ -198,8 +254,23 @@ class SdaLingkunganController extends Controller
 
         // ---- Rekap seluruh wilayah (tabel bawah, tanpa limit) ----
         // Jumlah stasiun = stasiun unik yang punya pengukuran air/udara pada tahun aktif.
+        // Filter kategori ikut diterapkan ke masing-masing sisi UNION supaya jumlah
+        // stasiun konsisten dengan grafik yang sudah ter-filter.
+        $unionAir = 'SELECT wilayah_key, stasiun_key, waktu_key FROM dwh.fact_sda_kualitas_air';
+        $unionUdara = 'SELECT wilayah_key, stasiun_key, waktu_key FROM dwh.fact_sda_kualitas_udara';
+        $rekapBindings = [];
+        if ($kategoriAir !== null) {
+            $unionAir .= ' WHERE status_mutu = ?';
+            $unionUdara .= ' WHERE 1 = 0';
+            $rekapBindings[] = $kategoriAir;
+        } elseif ($kategoriUdara !== null) {
+            $unionUdara .= ' WHERE kategori_ispu = ?';
+            $unionAir .= ' WHERE 1 = 0';
+            $rekapBindings[] = $kategoriUdara;
+        }
+
         $rekapWhere = 'WHERE dw.tahun = ?';
-        $rekapBindings = [$tahun];
+        $rekapBindings[] = $tahun;
         if ($wilayahFilter) {
             $rekapWhere .= ' AND w.nama_kabupaten_kota = ?';
             $rekapBindings[] = $wilayahFilter;
@@ -208,9 +279,9 @@ class SdaLingkunganController extends Controller
         $rekapStasiunRows = $db->select(
             'SELECT w.nama_kabupaten_kota AS wilayah, COUNT(DISTINCT u.stasiun_key) AS jumlah
              FROM (
-                 SELECT wilayah_key, stasiun_key, waktu_key FROM dwh.fact_sda_kualitas_air
+                 '.$unionAir.'
                  UNION
-                 SELECT wilayah_key, stasiun_key, waktu_key FROM dwh.fact_sda_kualitas_udara
+                 '.$unionUdara.'
              ) u
              JOIN dwh.dim_sda_waktu dw ON dw.waktu_key = u.waktu_key
              JOIN dwh.dim_sda_wilayah w ON w.wilayah_key = u.wilayah_key
@@ -245,13 +316,13 @@ class SdaLingkunganController extends Controller
 
         // ---- Tren tahunan ----
         $ikaTren = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->select('dw.tahun', DB::raw("$waterScore as nilai"))
             ->groupBy('dw.tahun')->get()->keyBy('tahun');
 
         $ikuTren = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->select('dw.tahun', DB::raw("$airScore as nilai"))
             ->groupBy('dw.tahun')->get()->keyBy('tahun');
@@ -259,15 +330,15 @@ class SdaLingkunganController extends Controller
         $trenYears = collect($ikaTren->keys())->merge($ikuTren->keys())->unique()->sort()->values();
         $tren = [
             'tahun' => $trenYears->all(),
-            'ika' => $trenYears->map(fn ($t) => round((float) ($ikaTren[$t]->nilai ?? 0), 1))->all(),
-            'iku' => $trenYears->map(fn ($t) => round((float) ($ikuTren[$t]->nilai ?? 0), 1))->all(),
+            'ika' => $trenYears->map(fn ($t) => isset($ikaTren[$t]) ? round((float) $ikaTren[$t]->nilai, 1) : null)->all(),
+            'iku' => $trenYears->map(fn ($t) => isset($ikuTren[$t]) ? round((float) $ikuTren[$t]->nilai, 1) : null)->all(),
         ];
 
         // ---- Tren bulanan (12 bulan per tahun, untuk semua tahun yang tersedia) ----
         $bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
         $ikaBulananAll = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
@@ -277,7 +348,7 @@ class SdaLingkunganController extends Controller
             ->groupBy('tahun');
 
         $ikuBulananAll = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
@@ -305,7 +376,7 @@ class SdaLingkunganController extends Controller
 
         // ---- Peta choropleth IKA/IKU per kabupaten (seluruh wilayah, tahun aktif) ----
         $petaIka = $db->query()->fromSub($wilayahAll, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('w.nama_kabupaten_kota as nama', DB::raw("$waterScore as nilai"))
@@ -315,7 +386,7 @@ class SdaLingkunganController extends Controller
             ->all();
 
         $petaIku = $db->query()->fromSub($wilayahAll, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('w.nama_kabupaten_kota as nama', DB::raw("$airScore as nilai"))
@@ -335,7 +406,7 @@ class SdaLingkunganController extends Controller
             'Tercemar Berat' => '#C0503B',
         ];
         $statusMutu = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('f.status_mutu as label', DB::raw('COUNT(*) as jumlah'))
@@ -349,7 +420,7 @@ class SdaLingkunganController extends Controller
 
         // ---- Detail sampel air per status mutu (untuk drill-down modal) ----
         $detailMutuAirRows = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->join('dwh.dim_sda_stasiun_pantau as s', 'f.stasiun_key', '=', 's.stasiun_key')
             ->where('dw.tahun', $tahun)
@@ -404,7 +475,7 @@ class SdaLingkunganController extends Controller
             'Berbahaya' => '#7e0023',
         ];
         $statusMutuUdara = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->where('dw.tahun', $tahun)
             ->select('f.kategori_ispu as label', DB::raw('COUNT(*) as jumlah'))
@@ -433,7 +504,7 @@ class SdaLingkunganController extends Controller
 
         // ---- Tren per Wilayah (tahunan & bulanan semua tahun dalam 4 grouped queries) ----
         $ikaWilTahunan = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', DB::raw("$waterScore as nilai"))
@@ -442,7 +513,7 @@ class SdaLingkunganController extends Controller
             ->groupBy('wilayah');
 
         $ikuWilTahunan = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->select('w.nama_kabupaten_kota as wilayah', 'dw.tahun', DB::raw("$airScore as nilai"))
@@ -451,7 +522,7 @@ class SdaLingkunganController extends Controller
             ->groupBy('wilayah');
 
         $ikaWilBulanan = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_air as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaAir, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
@@ -461,7 +532,7 @@ class SdaLingkunganController extends Controller
             ->groupBy('wilayah');
 
         $ikuWilBulanan = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->whereNotNull('dw.tahun')
             ->whereNotNull('dw.bulan')
@@ -515,7 +586,7 @@ class SdaLingkunganController extends Controller
 
         // ---- Detail ISPU udara per kategori (untuk drill-down modal) ----
         $detailMutuUdaraRows = $db->query()->fromSub($wilayah, 'w')
-            ->join('dwh.fact_sda_kualitas_udara as f', 'f.wilayah_key', '=', 'w.wilayah_key')
+            ->joinSub($faktaUdara, 'f', 'f.wilayah_key', '=', 'w.wilayah_key')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
             ->join('dwh.dim_sda_stasiun_pantau as s', 'f.stasiun_key', '=', 's.stasiun_key')
             ->where('dw.tahun', $tahun)
@@ -579,7 +650,7 @@ class SdaLingkunganController extends Controller
         $latestUdara = collect();
 
         if ($stasiunKeys) {
-            $latestAir = $db->table('dwh.fact_sda_kualitas_air as f')
+            $latestAir = $db->query()->fromSub($faktaAir, 'f')
                 ->join('dwh.dim_sda_waktu as w', 'f.waktu_key', '=', 'w.waktu_key')
                 ->whereIn('f.stasiun_key', $stasiunKeys)
                 ->orderByDesc('w.tanggal')
@@ -588,7 +659,7 @@ class SdaLingkunganController extends Controller
                 ->unique('stasiun_key')
                 ->keyBy('stasiun_key');
 
-            $latestUdara = $db->table('dwh.fact_sda_kualitas_udara as f')
+            $latestUdara = $db->query()->fromSub($faktaUdara, 'f')
                 ->join('dwh.dim_sda_waktu as w', 'f.waktu_key', '=', 'w.waktu_key')
                 ->whereIn('f.stasiun_key', $stasiunKeys)
                 ->orderByDesc('w.tanggal')
@@ -653,7 +724,8 @@ class SdaLingkunganController extends Controller
             ->count('nama_kabupaten_kota');
 
         return view('Sda-Lingkungan.kualitas-air-udara', compact(
-            'tahunList', 'tahun', 'wilayahList', 'wilayahFilter',
+            'tahunList', 'tahun', 'wilayahList', 'wilayahFilter', 'wilayahAktif',
+            'kategoriList', 'kategori',
             'ika', 'iku', 'ikaBadge', 'ikuBadge', 'totalStasiun', 'stasiunAir', 'stasiunUdara',
             'perKabupaten', 'tren', 'trenBulanan', 'statusMutu', 'detailMutuAir', 'stasiun',
             'petaIka', 'petaIku', 'kabupatenCount', 'kabupatenTotal', 'rekapWilayah',
@@ -673,19 +745,47 @@ class SdaLingkunganController extends Controller
         $tahunList = $this->tahunList($db);
         $tahun = $this->tahunAktif($request, $tahunList);
 
-        $base = $db->table('dwh.fact_sda_timbulan_sampah as f')
+        $wilayahList = $this->wilayahList($db);
+        $wilayahAktif = $this->wilayahAktif($request, $wilayahList);
+        $wilayahFilter = $wilayahAktif === 'Semua' ? null : $wilayahAktif;
+
+        // Kategori = jenis sampah dominan yang tercatat pada fakta timbulan.
+        $kategoriList = $db->table('dwh.fact_sda_timbulan_sampah')
+            ->select('jenis_sampah_dominan')->distinct()->pluck('jenis_sampah_dominan')
+            ->map(fn ($v) => trim((string) $v))->filter()->unique()->sort()->values()->all();
+        $kategori = $this->kategoriAktif($request, $kategoriList);
+
+        // Wilayah tidak ada di fakta timbulan (fakta -> fasilitas -> desa). Filter wilayah
+        // diterjemahkan jadi daftar fasilitas_key supaya tidak perlu join tambahan yang
+        // bisa menggandakan SUM(volume_masuk_ton).
+        $fasilitasKeys = null;
+        if ($wilayahFilter) {
+            $fasilitasKeys = $db->table('dwh.dim_sda_fasilitas_sampah as fa')
+                ->join('dwh.dim_sda_wilayah as w', 'w.id_desa', '=', 'fa.id_desa')
+                ->where('w.nama_kabupaten_kota', $wilayahFilter)
+                ->distinct()->pluck('fa.fasilitas_key')->all();
+        }
+
+        // $baseAll = semua tahun (untuk grafik tren), $base = tahun aktif (KPI/grafik/tabel).
+        $baseAll = $db->table('dwh.fact_sda_timbulan_sampah as f')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun);
+            ->when($kategori !== 'Semua', fn ($q) => $q->where('f.jenis_sampah_dominan', $kategori))
+            ->when($fasilitasKeys !== null, fn ($q) => $q->whereIn('f.fasilitas_key', $fasilitasKeys));
+
+        $base = (clone $baseAll)->where('dw.tahun', $tahun);
 
         $totalTimbulan = (float) (clone $base)->sum('f.volume_masuk_ton');
 
         // Fasilitas & kapasitas
-        $aktifQuery = $db->table('dwh.dim_sda_fasilitas_sampah')
-            ->whereRaw("LOWER(COALESCE(status_operasional, '')) LIKE '%aktif%'")
-            ->whereRaw("LOWER(COALESCE(status_operasional, '')) NOT LIKE '%non%'");
+        $aktifQuery = $db->table('dwh.dim_sda_fasilitas_sampah as fa')
+            ->whereRaw("LOWER(COALESCE(fa.status_operasional, '')) LIKE '%aktif%'")
+            ->whereRaw("LOWER(COALESCE(fa.status_operasional, '')) NOT LIKE '%non%'")
+            ->when($fasilitasKeys !== null, fn ($q) => $q->whereIn('fa.fasilitas_key', $fasilitasKeys));
         $fasilitasAktif = (int) (clone $aktifQuery)->count();
-        $kapasitasAktif = (float) (clone $aktifQuery)->sum('kapasitas_maksimal_ton');
-        $fasilitasTotal = (int) $db->table('dwh.dim_sda_fasilitas_sampah')->count();
+        $kapasitasAktif = (float) (clone $aktifQuery)->sum('fa.kapasitas_maksimal_ton');
+        $fasilitasTotal = (int) $db->table('dwh.dim_sda_fasilitas_sampah as fa')
+            ->when($fasilitasKeys !== null, fn ($q) => $q->whereIn('fa.fasilitas_key', $fasilitasKeys))
+            ->count();
         $fasilitasNon = max(0, $fasilitasTotal - $fasilitasAktif);
         $utilisasi = $kapasitasAktif > 0 ? round($totalTimbulan / $kapasitasAktif * 100, 1) : 0.0;
 
@@ -701,6 +801,7 @@ class SdaLingkunganController extends Controller
         $kapasitasRows = $db->table('dwh.dim_sda_fasilitas_sampah as fa')
             ->leftJoin('dwh.dim_sda_wilayah as w', 'w.id_desa', '=', 'fa.id_desa')
             ->whereNotNull('w.nama_kabupaten_kota')
+            ->when($fasilitasKeys !== null, fn ($q) => $q->whereIn('fa.fasilitas_key', $fasilitasKeys))
             ->select('w.nama_kabupaten_kota as nama', DB::raw('SUM(fa.kapasitas_maksimal_ton) as kapasitas'))
             ->groupBy('w.nama_kabupaten_kota')
             ->get()->keyBy('nama');
@@ -739,8 +840,7 @@ class SdaLingkunganController extends Controller
             ->all();
 
         // Tren tahunan
-        $trenRows = $db->table('dwh.fact_sda_timbulan_sampah as f')
-            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
+        $trenRows = (clone $baseAll)
             ->select('dw.tahun', DB::raw('SUM(f.volume_masuk_ton) as total'))
             ->groupBy('dw.tahun')->orderBy('dw.tahun')->get();
         $tren = [
@@ -788,7 +888,8 @@ class SdaLingkunganController extends Controller
         $kabupatenCount = (int) $db->table('dwh.dim_sda_wilayah')->distinct()->count('nama_kabupaten_kota');
 
         return view('Sda-Lingkungan.timbulan-sampah', compact(
-            'tahunList', 'tahun', 'totalTimbulan', 'kapasitasAktif', 'fasilitasAktif', 'fasilitasNon',
+            'tahunList', 'tahun', 'wilayahList', 'wilayahAktif', 'kategoriList', 'kategori',
+            'totalTimbulan', 'kapasitasAktif', 'fasilitasAktif', 'fasilitasNon',
             'utilisasi', 'wilayahPrioritas', 'perKabupaten', 'petaVolume', 'tren', 'komposisi',
             'kabupatenCount', 'rekapWilayah', 'detailKomposisi'
         ));
@@ -803,8 +904,9 @@ class SdaLingkunganController extends Controller
         $tahunList = $this->tahunList($db);
         $tahun = $this->tahunAktif($request, $tahunList);
 
-        $totalPerusahaan = (int) $db->table('dwh.dim_sda_perusahaan')->count();
-        $sektorCount = (int) $db->table('dwh.dim_sda_perusahaan')->distinct()->count('bidang_usaha');
+        $wilayahList = $this->wilayahList($db);
+        $wilayahAktif = $this->wilayahAktif($request, $wilayahList);
+        $wilayahFilter = $wilayahAktif === 'Semua' ? null : $wilayahAktif;
 
         // Daftar bidang usaha untuk filter dropdown (semua bidang, all-time)
         $jenisUsahaList = $db->table('dwh.dim_sda_perusahaan')
@@ -812,14 +914,42 @@ class SdaLingkunganController extends Controller
             ->distinct()
             ->orderBy('bidang_usaha')
             ->pluck('bidang_usaha')
-            ->map(fn ($b) => trim($b))
+            ->map(fn ($b) => trim((string) $b))
             ->filter()
+            ->unique()
             ->values()
             ->all();
+        // Filter bar memakai nama generik; isinya bidang usaha perusahaan.
+        $kategoriList = $jenisUsahaList;
+        $kategori = $this->kategoriAktif($request, $jenisUsahaList);
 
-        $izinBase = $db->table('dwh.fact_sda_izin_lingkungan as f')
+        // Kategori = bidang usaha, wilayah = kabupaten/kota. Keduanya ada di dimensi
+        // perusahaan, jadi filter diterjemahkan jadi daftar perusahaan_key: fakta izin
+        // tidak perlu join tambahan dan COUNT(*) tidak berisiko fan-out.
+        $perusahaanScope = $db->table('dwh.dim_sda_perusahaan as p');
+        if ($kategori !== 'Semua') {
+            $perusahaanScope->where('p.bidang_usaha', $kategori);
+        }
+        if ($wilayahFilter) {
+            $perusahaanScope->join('dwh.dim_sda_wilayah as pw', 'pw.id_desa', '=', 'p.id_desa')
+                ->where('pw.nama_kabupaten_kota', $wilayahFilter);
+        }
+
+        $totalPerusahaan = (int) (clone $perusahaanScope)->distinct()->count('p.perusahaan_key');
+        $sektorCount = (int) (clone $perusahaanScope)->distinct()->count('p.bidang_usaha');
+
+        $filterPerusahaanKeys = null;
+        if ($kategori !== 'Semua' || $wilayahFilter) {
+            $filterPerusahaanKeys = (clone $perusahaanScope)
+                ->distinct()->pluck('p.perusahaan_key')->all();
+        }
+
+        // $izinAllBase = semua tahun (tren & audit), $izinBase = tahun aktif (KPI/grafik/tabel).
+        $izinAllBase = $db->table('dwh.fact_sda_izin_lingkungan as f')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun);
+            ->when($filterPerusahaanKeys !== null, fn ($q) => $q->whereIn('f.perusahaan_key', $filterPerusahaanKeys));
+
+        $izinBase = (clone $izinAllBase)->where('dw.tahun', $tahun);
 
         $totalIzin = (int) (clone $izinBase)->count();
 
@@ -837,7 +967,7 @@ class SdaLingkunganController extends Controller
         $belumLengkap = (int) (clone $izinBase)->whereRaw("LOWER(COALESCE(f.status_izin, '')) LIKE '%belum%'")->count();
         $kepatuhan = $totalIzin > 0 ? round($izinAktif / $totalIzin * 100, 1) : 0.0;
 
-        $expiredAllTime = (int) $db->table('dwh.fact_sda_izin_lingkungan as f')->whereRaw($expiredSql)->count();
+        $expiredAllTime = (int) (clone $izinAllBase)->whereRaw($expiredSql)->count();
 
         // Status izin per bidang usaha
         $paletBidang = ['#1E3A5F', '#2E8B8B', '#E8B93B', '#8B5CF6', '#14B8A6', '#c0503b'];
@@ -899,9 +1029,8 @@ class SdaLingkunganController extends Controller
             ])->values()->all())
             ->all();
 
-        // Tren penerbitan â€” tahunan (2024â€“2026)
-        $trenRows = $db->table('dwh.fact_sda_izin_lingkungan as f')
-            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
+        // Tren penerbitan — tahunan
+        $trenRows = (clone $izinAllBase)
             ->select('dw.tahun', DB::raw('COUNT(*) as jumlah'))
             ->groupBy('dw.tahun')->orderBy('dw.tahun')->get();
         $tren = [
@@ -909,11 +1038,9 @@ class SdaLingkunganController extends Controller
             'jumlah' => $trenRows->map(fn ($r) => (int) $r->jumlah)->all(),
         ];
 
-        // Tren bulanan â€” 12 bulan untuk tahun terpilih (nilai 0 untuk bulan kosong)
+        // Tren bulanan — 12 bulan untuk tahun terpilih (nilai 0 untuk bulan kosong)
         $bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        $trenBulananRows = $db->table('dwh.fact_sda_izin_lingkungan as f')
-            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun)
+        $trenBulananRows = (clone $izinBase)
             ->select('dw.bulan', DB::raw('COUNT(*) as jumlah'))
             ->groupBy('dw.bulan')->orderBy('dw.bulan')->get()
             ->keyBy('bulan');
@@ -923,7 +1050,7 @@ class SdaLingkunganController extends Controller
         ];
 
         // Daftar izin expired / perlu audit (all-time)
-        $expiredList = $db->table('dwh.fact_sda_izin_lingkungan as f')
+        $expiredList = (clone $izinAllBase)
             ->join('dwh.dim_sda_perusahaan as p', 'f.perusahaan_key', '=', 'p.perusahaan_key')
             ->whereRaw($expiredSql)
             ->orderByDesc('f.tanggal_terbit')
@@ -955,8 +1082,7 @@ class SdaLingkunganController extends Controller
         // Daftar perusahaan + riwayat izin (untuk tabel & modal profil).
         $todayDate = new \DateTimeImmutable(date('Y-m-d'));
 
-        $izinRows = $db->table('dwh.fact_sda_izin_lingkungan as f')
-            ->join('dwh.dim_sda_waktu as dw', 'f.waktu_terbit_key', '=', 'dw.waktu_key')
+        $izinRows = (clone $izinAllBase)
             ->select(
                 'f.perusahaan_key', 'f.id_izin', 'f.nomor_izin', 'f.jenis_dokumen',
                 'f.tanggal_terbit', 'f.masa_berlaku_tahun', 'f.status_izin', 'dw.tahun'
@@ -966,7 +1092,7 @@ class SdaLingkunganController extends Controller
 
         $izinByPerusahaan = $izinRows->groupBy('perusahaan_key');
 
-        $perusahaanRows = $db->table('dwh.dim_sda_perusahaan as p')
+        $perusahaanRows = (clone $perusahaanScope)
             ->leftJoin('dwh.dim_sda_wilayah as w', 'w.id_desa', '=', 'p.id_desa')
             ->select(
                 'p.perusahaan_key', 'p.id_perusahaan', 'p.nama_perusahaan', 'p.bidang_usaha',
@@ -1147,7 +1273,8 @@ class SdaLingkunganController extends Controller
         }
 
         return view('Sda-Lingkungan.izin-perusahaan', compact(
-            'tahunList', 'tahun', 'totalPerusahaan', 'sektorCount', 'izinAktif', 'expiredCount',
+            'tahunList', 'tahun', 'wilayahList', 'wilayahAktif', 'kategoriList', 'kategori',
+            'totalPerusahaan', 'sektorCount', 'izinAktif', 'expiredCount',
             'expiredAllTime', 'belumLengkap', 'kepatuhan', 'statusBidang', 'dokumen', 'tren',
             'trenBulanan', 'expiredList', 'rekapWilayah', 'statusIzin', 'petaPerusahaan',
             'perusahaanList', 'detailPerusahaan', 'jenisUsahaList', 'detailDokumen'
@@ -1163,9 +1290,24 @@ class SdaLingkunganController extends Controller
         $tahunList = $this->tahunList($db);
         $tahun = $this->tahunAktif($request, $tahunList);
 
+        $wilayahList = $this->wilayahList($db);
+        $wilayahAktif = $this->wilayahAktif($request, $wilayahList);
+        $wilayahFilter = $wilayahAktif === 'Semua' ? null : $wilayahAktif;
+
+        // Kategori = jenis tutupan lahan pada fakta tutupan.
+        $kategoriList = $db->table('dwh.fact_sda_tutupan_lahan')
+            ->select('jenis_tutupan')->distinct()->pluck('jenis_tutupan')
+            ->map(fn ($v) => trim((string) $v))->filter()->unique()->sort()->values()->all();
+        $kategori = $this->kategoriAktif($request, $kategoriList);
+
         $base = $db->table('dwh.fact_sda_tutupan_lahan as f')
             ->join('dwh.dim_sda_waktu as dw', 'f.waktu_key', '=', 'dw.waktu_key')
-            ->where('dw.tahun', $tahun);
+            ->where('dw.tahun', $tahun)
+            ->when($kategori !== 'Semua', fn ($q) => $q->where('f.jenis_tutupan', $kategori))
+            ->when($wilayahFilter, fn ($q) => $q->whereIn('f.wilayah_key', function ($sub) use ($wilayahFilter) {
+                $sub->select('wilayah_key')->from('dwh.dim_sda_wilayah')
+                    ->where('nama_kabupaten_kota', $wilayahFilter);
+            }));
 
         $totalLuas = (float) (clone $base)->sum('f.luas_hektar');
         $rthLuas = (float) (clone $base)->whereRaw("LOWER(COALESCE(f.jenis_tutupan, '')) LIKE '%rth%'")->sum('f.luas_hektar');
@@ -1223,7 +1365,11 @@ class SdaLingkunganController extends Controller
         // Data pangan hanya dipakai untuk kolom Sawah/Perkebunan di tabel rekapitulasi.
         $panganBase = $db->table('dwh.fact_pangan_luas_lahan as f')
             ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->where('w.tahun', $tahun);
+            ->where('w.tahun', $tahun)
+            ->when($wilayahFilter, fn ($q) => $q->whereIn('f.wilayah_key', function ($sub) use ($wilayahFilter) {
+                $sub->select('wilayah_key')->from('dwh.dim_pangan_wilayah')
+                    ->where('nama_kabupaten_kota', $wilayahFilter);
+            }));
 
         // Per kabupaten breakdown: Sawah and Kebun
         $panganPerKabDetail = (clone $panganBase)
@@ -1372,7 +1518,8 @@ class SdaLingkunganController extends Controller
             ->count('wc.nama_kabupaten_kota');
 
         return view('Sda-Lingkungan.tutupan-lahan-rth', compact(
-            'tahunList', 'tahun', 'totalLuas', 'rthLuas', 'rasioRth', 'poligonCount',
+            'tahunList', 'tahun', 'wilayahList', 'wilayahAktif', 'kategoriList', 'kategori',
+            'totalLuas', 'rthLuas', 'rasioRth', 'poligonCount',
             'perKabupaten', 'proporsi', 'sumber', 'evaluasi', 'kabupatenCount', 'rekapWilayah',
             'rekapGabungan', 'detailProporsi'
         ));

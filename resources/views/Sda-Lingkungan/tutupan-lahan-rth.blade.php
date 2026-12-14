@@ -5,60 +5,39 @@
 
     <div class="container-fluid py-3">
 
-        <div class="d-flex justify-content-between align-items-start mb-2">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small mb-0">
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">SDA &amp; Lingkungan</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Tutupan Lahan &amp; RTH</li>
-                </ol>
-            </nav>
-            <select id="filterTahun" class="form-select form-select-sm w-auto">
-                @forelse ($tahunList as $t)
-                    <option value="{{ $t }}" @selected((int) $t === (int) $tahun)>{{ $t }}</option>
-                @empty
-                    <option value="{{ $tahun }}">{{ $tahun }}</option>
-                @endforelse
-            </select>
-        </div>
-
-        <h2 class="fw-bold mb-1">Tutupan Lahan &amp; RTH</h2>
-        <p class="sda-note mb-3">
-            Luas tutupan lahan dari poligon citra satelit tahun {{ $tahun }}.
-            Rasio RTH dihitung terhadap total luas tutupan pada data, status evaluasi memakai ambang 30%.
-            Luas lahan pertanian diambil dari modul Ekonomi Pangan (Sawah, Ladang/Tegalan, Kebun) untuk memberi konteks lintas modul.
-        </p>
+        @include('Sda-Lingkungan.partials.filter-bar', [
+            'action' => route('sda-lingkungan.tutupan-lahan-rth'),
+            'title' => 'Tutupan Lahan & RTH',
+            'subtitle' => 'Luas tutupan lahan dari poligon citra satelit tahun ' . $tahun . '. Rasio RTH dihitung terhadap total luas pada data, status evaluasi memakai ambang 30%.',
+            'tahunList' => $tahunList,
+            'tahun' => $tahun,
+            'kategoriList' => $kategoriList,
+            'kategori' => $kategori,
+            'wilayahList' => $wilayahList,
+            'wilayah' => $wilayahAktif,
+        ])
 
         {{-- KPI (3 cards: Tutupan SDA, Rasio RTH vs target, Poligon tervalidasi) --}}
         <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Tutupan Lahan SDA</div>
-                        <div class="kpi-value">{{ number_format($totalLuas, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Ha</span></div>
-                        <div class="kpi-sub">{{ $poligonCount }} poligon &middot; {{ $kabupatenCount }} kab/kota</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#e6f5f1;color:#0e7c6b;"><i class="bi bi-map"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Tutupan Lahan SDA</div>
+                    <div class="kpi-value">{{ number_format($totalLuas, 1, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Ha</span></div>
+                    <div class="kpi-sub">{{ $poligonCount }} poligon &middot; {{ $kabupatenCount }} kab/kota</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Rasio RTH vs Target 30%</div>
-                        <div class="kpi-value">{{ number_format($rasioRth, 1, ',', '.') }}<span class="fs-6 fw-semibold text-muted">%</span></div>
-                        <div class="kpi-sub">{{ number_format($rthLuas, 1, ',', '.') }} Ha RTH dari {{ number_format($totalLuas, 1, ',', '.') }} Ha</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#fdf1e3;color:#c2761a;"><i class="bi bi-percent"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Rasio RTH vs Target 30%</div>
+                    <div class="kpi-value">{{ number_format($rasioRth, 1, ',', '.') }}<span class="fs-6 fw-semibold text-muted">%</span></div>
+                    <div class="kpi-sub">{{ number_format($rthLuas, 1, ',', '.') }} Ha RTH dari {{ number_format($totalLuas, 1, ',', '.') }} Ha</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Poligon Tervalidasi</div>
-                        <div class="kpi-value">{{ number_format($poligonCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">poligon</span></div>
-                        <div class="kpi-sub">Poligon citra &middot; {{ $kabupatenCount }} kab/kota</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-check2-circle"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Poligon Tervalidasi</div>
+                    <div class="kpi-value">{{ number_format($poligonCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">poligon</span></div>
+                    <div class="kpi-sub">Poligon citra &middot; {{ $kabupatenCount }} kab/kota</div>
                 </div>
             </div>
         </div>
@@ -203,15 +182,6 @@
             const $ = (id) => document.getElementById(id);
             const num = (n) => Number(n).toLocaleString('id-ID');
             const shortName = (s) => String(s).replace(/^Kabupaten\s+/i, 'Kab. ').replace(/^Kota\s+/i, '');
-
-            const filterTahun = $('filterTahun');
-            if (filterTahun) {
-                filterTahun.addEventListener('change', function () {
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('tahun', this.value);
-                    window.location.href = url.toString();
-                });
-            }
 
             const base = {
                 chart: { toolbar: { show: false }, fontFamily: 'Segoe UI, sans-serif' },

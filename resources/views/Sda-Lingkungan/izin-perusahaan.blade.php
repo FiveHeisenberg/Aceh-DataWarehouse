@@ -89,59 +89,39 @@
 
     <div class="container-fluid py-3">
 
-        <div class="d-flex justify-content-between align-items-start mb-2">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small mb-0">
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">SDA &amp; Lingkungan</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Izin &amp; Perusahaan</li>
-                </ol>
-            </nav>
-            <select id="filterTahun" class="form-select form-select-sm w-auto">
-                @forelse ($tahunList as $t)
-                    <option value="{{ $t }}" @selected((int) $t === (int) $tahun)>{{ $t }}</option>
-                @empty
-                    <option value="{{ $tahun }}">{{ $tahun }}</option>
-                @endforelse
-            </select>
-        </div>
-
-        <h2 class="fw-bold mb-1">Izin &amp; Perusahaan</h2>
-        <p class="sda-note mb-3">
-            Status izin lingkungan per {{ $tahun }}. Daftar audit di bawah memakai seluruh data (all-time)
-            agar izin kedaluwarsa dari tahun sebelumnya tetap terpantau.
-        </p>
+        @include('Sda-Lingkungan.partials.filter-bar', [
+            'action' => route('sda-lingkungan.izin-perusahaan'),
+            'title' => 'Izin & Perusahaan',
+            'subtitle' => 'Status izin lingkungan per ' . $tahun . '. Daftar audit di bawah memakai seluruh data (all-time) agar izin kedaluwarsa dari tahun sebelumnya tetap terpantau.',
+            'tahunList' => $tahunList,
+            'tahun' => $tahun,
+            'kategoriList' => $kategoriList,
+            'kategori' => $kategori,
+            'wilayahList' => $wilayahList,
+            'wilayah' => $wilayahAktif,
+        ])
 
         {{-- KPI --}}
         <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Total Perusahaan</div>
-                        <div class="kpi-value">{{ number_format($totalPerusahaan, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Perusahaan</span></div>
-                        <div class="kpi-sub">{{ $sektorCount }} bidang usaha terdaftar</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#e8eefb;color:#2f6fed;"><i class="bi bi-buildings"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Total Perusahaan</div>
+                    <div class="kpi-value">{{ number_format($totalPerusahaan, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Perusahaan</span></div>
+                    <div class="kpi-sub">{{ $sektorCount }} bidang usaha terdaftar</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Izin Aktif</div>
-                        <div class="kpi-value">{{ number_format($izinAktif, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Izin</span></div>
-                        <div class="kpi-sub">Tingkat kepatuhan {{ number_format($kepatuhan, 1, ',', '.') }}%</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#e6f5f1;color:#0e7c6b;"><i class="bi bi-patch-check"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Izin Aktif</div>
+                    <div class="kpi-value">{{ number_format($izinAktif, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Izin</span></div>
+                    <div class="kpi-sub">Tingkat kepatuhan {{ number_format($kepatuhan, 1, ',', '.') }}%</div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="sda-kpi d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="kpi-label">Izin Expired</div>
-                        <div class="kpi-value">{{ number_format($expiredCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Izin</span></div>
-                        <div class="kpi-sub">{{ $expiredAllTime }} izin expired all-time &middot; {{ $belumLengkap }} belum lengkap</div>
-                    </div>
-                    <span class="kpi-icon" style="background:#fdecec;color:#c0503b;"><i class="bi bi-exclamation-triangle"></i></span>
+                <div class="sda-kpi">
+                    <div class="kpi-label">Izin Expired</div>
+                    <div class="kpi-value">{{ number_format($expiredCount, 0, ',', '.') }} <span class="fs-6 fw-semibold text-muted">Izin</span></div>
+                    <div class="kpi-sub">{{ $expiredAllTime }} izin expired all-time &middot; {{ $belumLengkap }} belum lengkap</div>
                 </div>
             </div>
         </div>
@@ -395,15 +375,6 @@
             const $ = (id) => document.getElementById(id);
             const num = (n) => Number(n).toLocaleString('id-ID');
             const shortName = (s) => String(s).replace(/^Kabupaten\s+/i, 'Kab. ').replace(/^Kota\s+/i, '');
-
-            const filterTahun = $('filterTahun');
-            if (filterTahun) {
-                filterTahun.addEventListener('change', function () {
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('tahun', this.value);
-                    window.location.href = url.toString();
-                });
-            }
 
             const base = {
                 chart: { toolbar: { show: false }, fontFamily: 'Segoe UI, sans-serif' },
