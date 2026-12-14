@@ -271,6 +271,27 @@
                     </div>
                 </div>
 
+                <!-- Infrastruktur -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuInfrastruktur" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('infrastruktur.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuInfrastruktur"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded {{ request()->routeIs('infrastruktur.*') ? 'active' : '' }}" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-buildings me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Infrastruktur</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('infrastruktur.*') ? 'show' : '' }}" id="submenuInfrastruktur" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('infrastruktur.overview') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('infrastruktur.overview') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Overview Infrastruktur</a>
+                        <a href="{{ route('infrastruktur.jalan-jembatan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('infrastruktur.jalan-jembatan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Jalan &amp; Jembatan</a>
+                        <a href="{{ route('infrastruktur.perumahan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('infrastruktur.perumahan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perumahan</a>
+                        <a href="{{ route('infrastruktur.pengairan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('infrastruktur.pengairan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pengairan</a>
+                        <a href="{{ route('infrastruktur.transportasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('infrastruktur.transportasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Transportasi</a>
+                    </div>
+                </div>
+
                 <!-- Ketangguhan Bencana -->
                 <div class="mb-1 sidebar-menu-item">
                     <a href="#submenuBencana" data-bs-toggle="collapse" role="button"
@@ -390,7 +411,7 @@
             if (!halamanPertama && !isIndexPage) {
                 backButtonGroup.classList.remove('d-none');
                 backButtonGroup.classList.add('d-flex');
-                pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
+                if (pageTitle) pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
             }
         });
     </script>

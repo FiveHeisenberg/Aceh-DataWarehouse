@@ -1,0 +1,18 @@
+#infra.housing .explore { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:#eef9f7; border-color:#cbe7e2 }
+#infra.housing #browse { background:var(--teal); color:white; padding:10px 16px; font-weight:650 }
+#infra.housing #kpis,.housing #statuses { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px }
+.housing #statuses { margin-top:14px }
+#infra.housing #statuses button { text-align:left; background:#f8fafc; padding:14px; border:1px solid var(--line); border-radius:12px; color:#263751 }
+#infra.housing #statuses button:hover:not(:disabled) { border-color:var(--teal); background:#eef9f7 }
+.housing #statuses strong { display:block; font-size:24px }
+.housing .plot { position:relative; height:260px }
+.housing .breakdowns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+.housing .segments { display:flex; height:34px; border-radius:7px; overflow:hidden }
+.housing .segments span { display:grid; place-items:center; font-size:11px; color:white; font-weight:bold }
+#infra.housing .key,#infra.housing .district { display:flex; align-items:center; gap:6px; border:none; padding:5px 0; width:100%; text-align:left }
+#infra.housing .key:hover,#infra.housing .district:hover { color:var(--teal); background:#eff9f7 }
+.housing .key i,.housing #statuses i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px }
+.housing .district span { width:43%; flex-shrink:0 }
+.housing .district i { background:#345582; height:11px; border-radius:3px }
+.housing .district b,.housing .key b { margin-left:auto }
+@media(max-width:1150px) { .housing .breakdowns { grid-template-columns:1fr } }
