@@ -268,6 +268,7 @@
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
                     </div>
                 </div>
+                @include('Ketenagakerjaan.menu')
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->
