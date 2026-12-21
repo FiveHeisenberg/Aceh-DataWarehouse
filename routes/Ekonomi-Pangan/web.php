@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\EkonomiPangan\EkonomiPanganController;
+use Illuminate\Support\Facades\Route;
 
 Route::prefix('Ekonomi-Pangan')->name('ekonomi-pangan.')->group(function () {
     Route::get('/pertanian', [EkonomiPanganController::class, 'pertanian'])->name('pertanian');

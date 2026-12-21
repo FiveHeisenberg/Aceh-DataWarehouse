@@ -43,12 +43,15 @@
                 <div class="d-flex gap-2 align-items-center flex-shrink-0">
                     <div>
                         <label for="filter-tahun" class="panel-sub mb-0">Tahun tren</label>
-                        <select name="tahun" id="filter-tahun" class="form-select form-select-sm shadow-sm" data-autosubmit>
+                        <select name="tahun" id="filter-tahun" class="form-select form-select-sm shadow-sm">
                             @foreach ($availableYears as $y)
                                 <option value="{{ $y }}" @selected((int) $y === (int) $tahun)>{{ $y }}</option>
                             @endforeach
                         </select>
                     </div>
+                    <button type="submit" class="btn btn-sm text-white align-self-end" style="background-color: #111827; border-color: #111827;">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
                 </div>
             </form>
 
@@ -63,9 +66,11 @@
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
                     <div class="kpi-card p-3 h-100">
-                        <p class="metric-label mb-0">Target Realisasi</p>
-                        <p class="metric-value mt-2 mb-0" style="font-size: 1.15rem; color: #6b7280;">Belum Tersedia</p>
-                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">data target belum diatur di DWH</p>
+                        <p class="metric-label mb-0">Total Ketetapan Pajak</p>
+                        <p class="metric-value mt-2 mb-0">{{ $rp($totalKetetapan) }}</p>
+                        <p class="mb-0 mt-2" style="font-size: .875rem; color: #6b7280;">
+                            Efektivitas penagihan: {{ number_format((float) $efektivitasPenagihan, 1, ',', '.') }}%
+                        </p>
                     </div>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
@@ -115,15 +120,15 @@
                             <span class="badge bg-light text-secondary border" style="font-size: 10px;" title="Data real-time mengikuti sinkronisasi DWH">Data DWH</span>
                         </div>
                         <p class="panel-sub mb-3">pembayaran aktual per tanggal bayar &middot; tahun {{ $tahun }}</p>
-                        <div style="height: 320px;"><canvas id="chart-tren"></canvas></div>
-                        @if ($tanpaTanggalPendapatan > 0)
-                            <div class="alert alert-warning py-1 px-2 mb-2 mt-2" style="font-size: .75rem;">
-                                <i class="bi bi-info-circle me-1"></i> Terdapat realisasi sebesar {{ $rp($tanpaTanggalPendapatan) }} yang tidak memiliki tanggal bayar spesifik sehingga belum masuk grafik bulanan.
-                            </div>
-                        @endif
+                        <div style="height: 320px; position: relative;">
+                            <canvas id="chart-tren"></canvas>
+                        </div>
+                        <div id="tanpa-tanggal-alert" class="alert alert-warning py-1 px-2 mb-2 mt-2 {{ $tanpaTanggalPendapatan > 0 ? '' : 'd-none' }}" style="font-size: .75rem;">
+                            <i class="bi bi-info-circle me-1"></i> Terdapat realisasi sebesar <span id="tanpa-tanggal-nominal">{{ $rp($tanpaTanggalPendapatan) }}</span> yang tidak memiliki tanggal bayar spesifik sehingga belum masuk grafik bulanan.
+                        </div>
                         <div class="w-100">
                             <label for="filter-wilayah" class="panel-sub d-block mb-1">Tampilkan tren</label>
-                            <select name="wilayah_id" id="filter-wilayah" form="filter-dashboard" class="form-select form-select-sm shadow-sm" data-autosubmit>
+                            <select name="wilayah_id" id="filter-wilayah" form="filter-dashboard" class="form-select form-select-sm shadow-sm" data-tren-url="{{ route('dispenda.tren') }}">
                                 <option value="all">Seluruh Aceh (total)</option>
                                 @foreach ($wilayahOptions as $w)
                                     <option value="{{ $w['id'] }}" @selected((string) $w['id'] === (string) $wilayahId)>{{ $w['name'] }}</option>

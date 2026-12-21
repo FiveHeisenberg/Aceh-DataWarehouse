@@ -114,21 +114,21 @@
                 <span class="fw-medium" style="font-size: .875rem; color: #111827;">Filter:</span>
 
                 <label for="filter-status" class="visually-hidden">Status</label>
-                <select name="status" id="filter-status" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="status" id="filter-status" class="form-select form-select-sm" style="width: auto;">
                     @foreach (['Semua', 'Lunas', 'Belum Lunas'] as $opt)
                         <option value="{{ $opt }}" @selected($status === $opt)>{{ $opt }}</option>
                     @endforeach
                 </select>
 
                 <label for="filter-thn" class="visually-hidden">Tahun</label>
-                <select name="tahun" id="filter-thn" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="tahun" id="filter-thn" class="form-select form-select-sm" style="width: auto;">
                     @foreach ($availableYears as $y)
                         <option value="{{ $y }}" @selected((int) $y === (int) $tahun)>{{ $y }}</option>
                     @endforeach
                 </select>
 
                 <label for="filter-kab" class="visually-hidden">Kabupaten/Kota</label>
-                <select name="kabupaten" id="filter-kab" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="kabupaten" id="filter-kab" class="form-select form-select-sm" style="width: auto;">
                     <option value="Semua" @selected($filters['kabupaten'] === 'Semua')>Semua</option>
                     @foreach ($wilayahOptions as $w)
                         <option value="{{ $w['id'] }}" @selected((string) $filters['kabupaten'] === (string) $w['id'])>{{ $strip($w['name']) }}</option>
@@ -136,13 +136,16 @@
                 </select>
 
                 <label for="filter-kategori" class="visually-hidden">Kategori pajak</label>
-                <select name="kategori_pajak" id="filter-kategori" class="form-select form-select-sm" style="width: auto;" data-autosubmit>
+                <select name="kategori_pajak" id="filter-kategori" class="form-select form-select-sm" style="width: auto;">
                     <option value="Semua" @selected($filters['kategori_pajak'] === 'Semua')>Semua</option>
                     @foreach ($kategoriPajakOptions as $k)
                         <option value="{{ $k['id'] }}" @selected((string) $filters['kategori_pajak'] === (string) $k['id'])>{{ $k['name'] }}</option>
                     @endforeach
                 </select>
 
+                <button type="submit" class="btn btn-sm text-white" style="background-color: #111827; border-color: #111827;">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
                 <button type="submit" formaction="{{ route('dispenda.tagihan.export') }}" class="btn btn-sm text-white" style="background-color: #0d9488; border-color: #0d9488;">
                     <i class="bi bi-download me-1"></i>Export Data
                 </button>

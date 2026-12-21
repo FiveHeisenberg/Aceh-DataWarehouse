@@ -226,8 +226,8 @@
                     </a>
                     <div class="collapse ms-4 mt-1 {{ request()->routeIs('dispenda.*') ? 'show' : '' }}" id="submenuDispenda" data-bs-parent="#sidebarMenu">
                         <a href="{{ route('dispenda.dashboard') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.dashboard') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Pendapatan</a>
-                        <a href="{{ route('dispenda.tagihan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.tagihan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data Tagihan</a>
-                        <a href="{{ route('dispenda.objek-pajak') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.objek-pajak') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Objek Pajak</a>
+                        <a href="{{ route('dispenda.kepatuhan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.kepatuhan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepatuhan Pajak</a>
+                        <a href="{{ route('dispenda.potensi-objek') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.potensi-objek') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Potensi Objek Pajak</a>
                     </div>
                 </div>
 
@@ -269,6 +269,45 @@
                         <a href="{{ route('ekonomi-pangan.peternakan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.peternakan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Peternakan</a>
                         <a href="{{ route('ekonomi-pangan.pangan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.pangan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pangan</a>
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
+                    </div>
+                </div>
+
+                <!-- SDA & Lingkungan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuSda" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('sda-lingkungan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuSda"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-tree-fill me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">SDA &amp; Lingkungan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('sda-lingkungan.*') ? 'show' : '' }}" id="submenuSda" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('sda-lingkungan.kualitas-air-udara') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.kualitas-air-udara') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kualitas Air &amp; Udara</a>
+                        <a href="{{ route('sda-lingkungan.timbulan-sampah') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.timbulan-sampah') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Timbulan &amp; Sampah</a>
+                        <a href="{{ route('sda-lingkungan.izin-perusahaan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.izin-perusahaan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Izin &amp; Perusahaan</a>
+                        <a href="{{ route('sda-lingkungan.tutupan-lahan-rth') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('sda-lingkungan.tutupan-lahan-rth') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Tutupan Lahan &amp; RTH</a>
+                    </div>
+                </div>
+
+                <!-- Perencanaan -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuPerencanaan" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('perencanaan.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuPerencanaan"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-graph-up-arrow me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Perencanaan</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('perencanaan.*') ? 'show' : '' }}" id="submenuPerencanaan" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('perencanaan.evaluasi-pembangunan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.evaluasi-pembangunan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Evaluasi Pembangunan</a>
+                        <a href="{{ route('perencanaan.program-kegiatan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.program-kegiatan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Program &amp; Kegiatan</a>
+                        <a href="{{ route('perencanaan.target-realisasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.target-realisasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Target &amp; Realisasi</a>
                     </div>
                 </div>
             </div>
@@ -350,6 +389,8 @@
                 'penduduk.jumlah_penduduk': 'Jumlah Penduduk',
                 'penduduk.kartu_keluarga': 'Kartu Keluarga',
                 'dispenda.dashboard': 'Ringkasan Pendapatan',
+                'dispenda.kepatuhan': 'Kepatuhan Pajak',
+                'dispenda.potensi-objek': 'Potensi Objek Pajak',
                 'dispenda.tagihan': 'Data Tagihan',
                 'dispenda.objek-pajak': 'Objek Pajak',
             };
@@ -367,10 +408,10 @@
 
             const isIndexPage = window.location.pathname === '/';
 
-            if (!halamanPertama && !isIndexPage) {
+            if (!halamanPertama && !isIndexPage && backButtonGroup) {
                 backButtonGroup.classList.remove('d-none');
                 backButtonGroup.classList.add('d-flex');
-                pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
+                if (pageTitle) pageTitle.textContent = routeTitles[currentRoute] || 'Dashboard';
             }
         });
     </script>

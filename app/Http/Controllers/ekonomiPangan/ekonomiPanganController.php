@@ -10,8 +10,8 @@ class EkonomiPanganController extends Controller
 {
     public function pertanian(Request $request)
     {
-        $tahunList = DB::table('fact_pangan_produksi_pertanian as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tahunList = DB::table('dwh.fact_pangan_produksi_pertanian as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->select('w.tahun as tahun')
             ->distinct()
             ->orderByDesc('tahun')
@@ -28,7 +28,7 @@ class EkonomiPanganController extends Controller
         $satuanLuas = 'ha';
         $satuanProduksi = 'ton';
 
-        $jenisLahanList = DB::table('dim_pangan_jenis_lahan')
+        $jenisLahanList = DB::table('dwh.dim_pangan_jenis_lahan')
             ->orderBy('nama_jenis_lahan')
             ->pluck('nama_jenis_lahan')
             ->values();
@@ -39,9 +39,9 @@ class EkonomiPanganController extends Controller
             'Kebun' => '#8b5a2b',
         ];
 
-        $komposisi = DB::table('fact_pangan_luas_lahan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_lahan as j', 'j.jenis_lahan_key', '=', 'f.jenis_lahan_key')
+        $komposisi = DB::table('dwh.fact_pangan_luas_lahan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_lahan as j', 'j.jenis_lahan_key', '=', 'f.jenis_lahan_key')
             ->where('w.tahun', $tahunAktif)
             ->select('j.nama_jenis_lahan as label')
             ->selectRaw('SUM(f.luas_ha) as luas')
@@ -58,10 +58,10 @@ class EkonomiPanganController extends Controller
 
         $totalLuas = array_sum(array_column($komposisi, 'luas'));
 
-        $petaLuasLahan = DB::table('fact_pangan_luas_lahan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
-            ->join('dim_pangan_jenis_lahan as j', 'j.jenis_lahan_key', '=', 'f.jenis_lahan_key')
+        $petaLuasLahan = DB::table('dwh.fact_pangan_luas_lahan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+            ->join('dwh.dim_pangan_jenis_lahan as j', 'j.jenis_lahan_key', '=', 'f.jenis_lahan_key')
             ->where('w.tahun', $tahunAktif)
             ->select('wi.nama_kabupaten_kota as wilayah', 'j.nama_jenis_lahan as jenis')
             ->selectRaw('SUM(f.luas_ha) as luas')
@@ -75,16 +75,16 @@ class EkonomiPanganController extends Controller
             ])
             ->values();
 
-        $kabupatenList = DB::table('dim_pangan_wilayah')
+        $kabupatenList = DB::table('dwh.dim_pangan_wilayah')
             ->orderBy('id_kabupaten_kota')
             ->pluck('nama_kabupaten_kota')
             ->values()
             ->all();
 
-        $produksi = DB::table('fact_pangan_produksi_pertanian as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $produksi = DB::table('dwh.fact_pangan_produksi_pertanian as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('k.nama_komoditas', 'wi.nama_kabupaten_kota')
             ->selectRaw('SUM(f.luas_tanam_ha) as tanam, SUM(f.luas_panen_ha) as panen')
@@ -112,10 +112,10 @@ class EkonomiPanganController extends Controller
             ];
         }
 
-        $produksiPadiRows = DB::table('fact_pangan_produksi_pertanian as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $produksiPadiRows = DB::table('dwh.fact_pangan_produksi_pertanian as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->where('k.nama_komoditas', 'Padi')
             ->select('wi.nama_kabupaten_kota as wilayah')
@@ -141,14 +141,14 @@ class EkonomiPanganController extends Controller
             ->values()
             ->all();
 
-        $petaniBase = DB::table('fact_pangan_petani as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $petaniBase = DB::table('dwh.fact_pangan_petani as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->where('w.tahun', $tahunAktif);
 
         $totalPetani = (int) (clone $petaniBase)->sum('f.jumlah_petani');
 
         $petaniTerbanyakRow = (clone $petaniBase)
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->select('wi.nama_kabupaten_kota')
             ->selectRaw('SUM(f.jumlah_petani) as total')
             ->groupBy('wi.nama_kabupaten_kota')
@@ -162,7 +162,7 @@ class EkonomiPanganController extends Controller
             ->count('f.kelompok_tani_key');
 
         $petaniPerWilayah = (clone $petaniBase)
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->select('wi.nama_kabupaten_kota as wilayah')
             ->selectRaw('SUM(f.jumlah_petani) as jumlah')
             ->groupBy('wi.nama_kabupaten_kota')
@@ -198,8 +198,8 @@ class EkonomiPanganController extends Controller
 
     public function peternakan(Request $request)
     {
-        $tahunList = DB::table('fact_pangan_populasi_ternak as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tahunList = DB::table('dwh.fact_pangan_populasi_ternak as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->select('w.tahun as tahun')
             ->distinct()
             ->orderByDesc('tahun')
@@ -227,14 +227,14 @@ class EkonomiPanganController extends Controller
 
         $urutanTernak = ['Sapi', 'Ayam', 'Itik', 'Kambing', 'Kerbau', 'Domba'];
 
-        $jenisTernakList = DB::table('dim_pangan_jenis_ternak')
+        $jenisTernakList = DB::table('dwh.dim_pangan_jenis_ternak')
             ->pluck('nama_jenis_ternak')
             ->sortBy(fn ($nama) => array_search($nama, $urutanTernak, true))
             ->values();
 
-        $populasi = DB::table('fact_pangan_populasi_ternak as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+        $populasi = DB::table('dwh.fact_pangan_populasi_ternak as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
             ->where('w.tahun', $tahunAktif)
             ->select('j.nama_jenis_ternak as label')
             ->selectRaw('SUM(f.jumlah_ekor) as jumlah')
@@ -251,9 +251,9 @@ class EkonomiPanganController extends Controller
 
         $totalPopulasi = array_sum(array_column($populasi, 'jumlah'));
 
-        $trenPopulasiRows = DB::table('fact_pangan_populasi_ternak as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+        $trenPopulasiRows = DB::table('dwh.fact_pangan_populasi_ternak as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
             ->select('w.tahun', 'j.nama_jenis_ternak')
             ->selectRaw('SUM(f.jumlah_ekor) as jumlah')
             ->groupBy('w.tahun', 'j.nama_jenis_ternak')
@@ -275,10 +275,10 @@ class EkonomiPanganController extends Controller
                 ->all();
         }
 
-        $produksiRows = DB::table('fact_pangan_produksi_peternakan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
-            ->join('dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
+        $produksiRows = DB::table('dwh.fact_pangan_produksi_peternakan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+            ->join('dwh.dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
             ->where('w.tahun', $tahunAktif)
             ->select('p.nama_produk', 'p.jenis_produk_key', 'j.nama_jenis_ternak')
             ->selectRaw('SUM(f.jumlah_produksi_ton) as jumlah')
@@ -303,26 +303,26 @@ class EkonomiPanganController extends Controller
             }
         }
 
-        $kabupatenRows = DB::table('fact_pangan_produksi_peternakan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
-            ->join('dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $kabupatenRows = DB::table('dwh.fact_pangan_produksi_peternakan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+            ->join('dwh.dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('wi.nama_kabupaten_kota as wilayah', 'p.nama_produk', 'j.nama_jenis_ternak')
             ->selectRaw('SUM(f.jumlah_produksi_ton) as jumlah')
             ->groupBy('wi.nama_kabupaten_kota', 'p.nama_produk', 'j.nama_jenis_ternak')
             ->get();
 
-        $kabupatenList = DB::table('dim_pangan_wilayah')
+        $kabupatenList = DB::table('dwh.dim_pangan_wilayah')
             ->orderBy('id_kabupaten_kota')
             ->pluck('nama_kabupaten_kota')
             ->values()
             ->all();
 
-        $kombinasiList = DB::table('fact_pangan_produksi_peternakan as f')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
-            ->join('dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
+        $kombinasiList = DB::table('dwh.fact_pangan_produksi_peternakan as f')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+            ->join('dwh.dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
             ->select('p.jenis_produk_key', 'p.nama_produk', 'j.nama_jenis_ternak')
             ->distinct()
             ->orderBy('p.jenis_produk_key')
@@ -332,11 +332,11 @@ class EkonomiPanganController extends Controller
             ->values()
             ->all();
 
-        $trenProduksiRows = DB::table('fact_pangan_produksi_peternakan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
-            ->join('dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $trenProduksiRows = DB::table('dwh.fact_pangan_produksi_peternakan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+            ->join('dwh.dim_pangan_jenis_produk_ternak as p', 'p.jenis_produk_key', '=', 'f.jenis_produk_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->select('w.tahun', 'p.nama_produk', 'j.nama_jenis_ternak', 'wi.nama_kabupaten_kota as wilayah')
             ->selectRaw('SUM(f.jumlah_produksi_ton) as jumlah')
             ->groupBy('w.tahun', 'p.nama_produk', 'j.nama_jenis_ternak', 'wi.nama_kabupaten_kota')
@@ -397,10 +397,10 @@ class EkonomiPanganController extends Controller
             $nilaiKabupaten[$row->wilayah][$indeksLabel[$label]] = (float) $row->jumlah;
         }
 
-        $petaPopulasi = DB::table('fact_pangan_populasi_ternak as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $petaPopulasi = DB::table('dwh.fact_pangan_populasi_ternak as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_ternak as j', 'j.jenis_ternak_key', '=', 'f.jenis_ternak_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('wi.nama_kabupaten_kota as wilayah', 'j.nama_jenis_ternak as jenis')
             ->selectRaw('SUM(f.jumlah_ekor) as jumlah')
@@ -437,14 +437,14 @@ class EkonomiPanganController extends Controller
 
     public function pangan(Request $request)
     {
-        $tahunHarga = DB::table('fact_pangan_harga as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tahunHarga = DB::table('dwh.fact_pangan_harga as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->distinct()
             ->pluck('w.tahun')
             ->map(fn ($tahun) => (int) $tahun);
 
-        $tahunStok = DB::table('fact_pangan_ketersediaan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tahunStok = DB::table('dwh.fact_pangan_ketersediaan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->distinct()
             ->pluck('w.tahun')
             ->map(fn ($tahun) => (int) $tahun);
@@ -461,23 +461,23 @@ class EkonomiPanganController extends Controller
             $tahunAktif = (int) ($tahunList->first() ?? 0);
         }
 
-        $komoditasHarga = DB::table('fact_pangan_harga as f')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+        $komoditasHarga = DB::table('dwh.fact_pangan_harga as f')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
             ->distinct()
             ->orderBy('k.nama_komoditas')
             ->pluck('k.nama_komoditas')
             ->values()
             ->all();
 
-        $komoditasStok = DB::table('fact_pangan_ketersediaan as f')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+        $komoditasStok = DB::table('dwh.fact_pangan_ketersediaan as f')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
             ->distinct()
             ->orderBy('k.nama_komoditas')
             ->pluck('k.nama_komoditas')
             ->values()
             ->all();
 
-        $wilayahList = DB::table('dim_pangan_wilayah')
+        $wilayahList = DB::table('dwh.dim_pangan_wilayah')
             ->orderBy('id_kabupaten_kota')
             ->pluck('nama_kabupaten_kota')
             ->values()
@@ -486,18 +486,18 @@ class EkonomiPanganController extends Controller
         $kabHargaList = $wilayahList;
         $wilayahStokList = $wilayahList;
 
-        $satuanHarga = DB::table('fact_pangan_harga as f')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+        $satuanHarga = DB::table('dwh.fact_pangan_harga as f')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
             ->select('k.nama_komoditas', 'f.satuan')
             ->distinct()
             ->get()
             ->mapWithKeys(fn ($row) => [$row->nama_komoditas => $row->satuan])
             ->all();
 
-        $hargaBulanan = DB::table('fact_pangan_harga as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $hargaBulanan = DB::table('dwh.fact_pangan_harga as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('k.nama_komoditas as komoditas', 'wi.nama_kabupaten_kota as wilayah', 'w.bulan', 'w.nama_bulan')
             ->selectRaw('AVG(f.harga) as harga')
@@ -527,18 +527,18 @@ class EkonomiPanganController extends Controller
             $trenHarga[$row->komoditas][$row->wilayah][$index] = round((float) $row->harga, 2);
         }
 
-        $tanggalHarga = DB::table('fact_pangan_harga as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tanggalHarga = DB::table('dwh.fact_pangan_harga as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->where('w.tahun', $tahunAktif)
             ->max('w.tanggal');
 
         $perbandingan = [];
 
         if ($tanggalHarga) {
-            $hargaTerbaru = DB::table('fact_pangan_harga as f')
-                ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-                ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-                ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+            $hargaTerbaru = DB::table('dwh.fact_pangan_harga as f')
+                ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+                ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+                ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
                 ->where('w.tahun', $tahunAktif)
                 ->where('w.tanggal', $tanggalHarga)
                 ->select('k.nama_komoditas as komoditas', 'wi.nama_kabupaten_kota as wilayah', 'f.harga')
@@ -559,10 +559,10 @@ class EkonomiPanganController extends Controller
             }
         }
 
-        $stokRows = DB::table('fact_pangan_ketersediaan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $stokRows = DB::table('dwh.fact_pangan_ketersediaan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('k.nama_komoditas as komoditas', 'wi.nama_kabupaten_kota as wilayah', 'w.bulan', 'w.nama_bulan')
             ->selectRaw('SUM(f.stok_ton) as stok')
@@ -592,10 +592,10 @@ class EkonomiPanganController extends Controller
             $stok[$row->komoditas][$row->wilayah][$index] = round((float) $row->stok, 2);
         }
 
-        $rasioRows = DB::table('fact_pangan_ketersediaan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $rasioRows = DB::table('dwh.fact_pangan_ketersediaan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_komoditas as k', 'k.komoditas_key', '=', 'f.komoditas_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->where('w.tahun', $tahunAktif)
             ->select('k.nama_komoditas as komoditas', 'wi.nama_kabupaten_kota as wilayah')
             ->selectRaw('SUM(COALESCE(f.produksi_ton, 0)) as produksi')
@@ -691,8 +691,8 @@ class EkonomiPanganController extends Controller
 
     public function perikanan(Request $request)
     {
-        $tahunList = DB::table('fact_pangan_produksi_perikanan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+        $tahunList = DB::table('dwh.fact_pangan_produksi_perikanan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
             ->select('w.tahun')
             ->distinct()
             ->orderByDesc('w.tahun')
@@ -707,7 +707,7 @@ class EkonomiPanganController extends Controller
         }
 
         $jenisPerikananList = [
-            'tangkap'  => 'Perikanan Tangkap',
+            'tangkap' => 'Perikanan Tangkap',
             'budidaya' => 'Perikanan Budidaya',
         ];
         $jenisAwal = 'tangkap';
@@ -715,9 +715,9 @@ class EkonomiPanganController extends Controller
         // Total produksi per kategori per tahun
         $perTahun = ['tangkap' => [], 'budidaya' => []];
 
-        $totalTahunan = DB::table('fact_pangan_produksi_perikanan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
+        $totalTahunan = DB::table('dwh.fact_pangan_produksi_perikanan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
             ->selectRaw('w.tahun, jp.kategori, SUM(f.volume_ton) as total')
             ->groupBy('w.tahun', 'jp.kategori')
             ->orderBy('w.tahun')
@@ -740,10 +740,10 @@ class EkonomiPanganController extends Controller
         // Produksi per jenis ikan per kategori per tahun
         $perJenis = ['tangkap' => [], 'budidaya' => []];
 
-        $jenisRows = DB::table('fact_pangan_produksi_perikanan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
-            ->join('dim_pangan_jenis_ikan as ji', 'ji.jenis_ikan_key', '=', 'f.jenis_ikan_key')
+        $jenisRows = DB::table('dwh.fact_pangan_produksi_perikanan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
+            ->join('dwh.dim_pangan_jenis_ikan as ji', 'ji.jenis_ikan_key', '=', 'f.jenis_ikan_key')
             ->selectRaw('w.tahun, jp.kategori, ji.nama_ikan, SUM(f.volume_ton) as total')
             ->groupBy('w.tahun', 'jp.kategori', 'ji.nama_ikan')
             ->get();
@@ -756,7 +756,7 @@ class EkonomiPanganController extends Controller
             }
 
             $perJenis[$key][(int) $row->tahun][] = [
-                'nama'   => $row->nama_ikan,
+                'nama' => $row->nama_ikan,
                 'volume' => round((float) $row->total, 2),
             ];
         }
@@ -773,10 +773,10 @@ class EkonomiPanganController extends Controller
         // Produksi per kabupaten/kota per kategori per tahun
         $perWilayah = ['tangkap' => [], 'budidaya' => []];
 
-        $wilayahRows = DB::table('fact_pangan_produksi_perikanan as f')
-            ->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->join('dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
-            ->join('dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
+        $wilayahRows = DB::table('dwh.fact_pangan_produksi_perikanan as f')
+            ->join('dwh.dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
+            ->join('dwh.dim_pangan_jenis_perikanan as jp', 'jp.jenis_perikanan_key', '=', 'f.jenis_perikanan_key')
+            ->join('dwh.dim_pangan_wilayah as wi', 'wi.wilayah_key', '=', 'f.wilayah_key')
             ->selectRaw('w.tahun, jp.kategori, wi.nama_kabupaten_kota as wilayah, SUM(f.volume_ton) as total')
             ->groupBy('w.tahun', 'jp.kategori', 'wi.nama_kabupaten_kota')
             ->get();
@@ -790,7 +790,7 @@ class EkonomiPanganController extends Controller
 
             $perWilayah[$key][(int) $row->tahun][] = [
                 'wilayah' => $row->wilayah,
-                'volume'  => round((float) $row->total, 2),
+                'volume' => round((float) $row->total, 2),
             ];
         }
 

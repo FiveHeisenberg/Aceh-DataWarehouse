@@ -81,6 +81,25 @@ return [
             'engine' => null,
         ],
 
+        // Sumber ETL modul Perencanaan (read-only). Hanya dipakai untuk ekstrak
+        // ke raw_data.raw_perencanaan_*; seluruh query aplikasi tetap lewat
+        // koneksi 'mysql' (Aiven DWH). Jangan buat koneksi lain ke Aiven.
+        'db_perencanaan' => [
+            'driver' => 'mysql',
+            'host' => env('PERENCANAAN_DB_HOST', '127.0.0.1'),
+            'port' => env('PERENCANAAN_DB_PORT', '3306'),
+            'database' => env('PERENCANAAN_DB_DATABASE', 'db_perencanaan'),
+            'username' => env('PERENCANAAN_DB_USERNAME', 'root'),
+            'password' => env('PERENCANAAN_DB_PASSWORD', ''),
+            'unix_socket' => env('PERENCANAAN_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
