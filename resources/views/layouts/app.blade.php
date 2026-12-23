@@ -271,6 +271,26 @@
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
                     </div>
                 </div>
+
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuFiskal" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('fiskal.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuFiskal"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-bank2 me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Fiskal (APBA)</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('fiskal.*') ? 'show' : '' }}" id="submenuFiskal" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('fiskal.ringkasan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.ringkasan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan APBA</a>
+                        <a href="{{ route('fiskal.pendapatan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.pendapatan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pendapatan dan Pajak</a>
+                        <a href="{{ route('fiskal.belanja') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.belanja') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Belanja dan Serapan</a>
+                        <a href="{{ route('fiskal.transfer') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.transfer') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Transfer dan Dana Otsus</a>
+                        <a href="{{ route('fiskal.pengadaan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.pengadaan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pengadaan dan Aset</a>
+                    </div>
+                </div>
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->
