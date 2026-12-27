@@ -18,9 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/Ketangguhan-Bencana/web.php',
             __DIR__.'/../routes/Infrastruktur/web.php',
             __DIR__.'/../routes/Dinsos/web.php',
+            __DIR__.'/../routes/Fiskal/web.php',
 
-
-            // ðŸ“Œ NANTI TAMBAHKAN MODUL LAIN DI SINI (WEB)
             // __DIR__.'/../routes/sosial/web.php',
             // __DIR__.'/../routes/kesehatan/web.php',
             // __DIR__.'/../routes/pendidikan/web.php'
@@ -30,7 +29,6 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/penduduk/api.php',
             __DIR__.'/../routes/dispenda/api.php',
 
-            // ðŸ“Œ NANTI TAMBAHKAN MODUL LAIN DI SINI (API)
             // __DIR__.'/../routes/sosial/api.php',
             // __DIR__.'/../routes/kesehatan/api.php',
             // __DIR__.'/../routes/pendidikan/api.php',
