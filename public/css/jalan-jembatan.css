@@ -1,0 +1,17 @@
+#infra.roads .explore { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; background:#eef9f7; border-color:#cbe7e2 }
+#infra.roads #browse { color:white; background:var(--teal); padding:10px 16px; font-weight:650 }
+#infra.roads #kpis { grid-template-columns:repeat(auto-fit,minmax(185px,1fr)) }
+#infra.roads .kpi { padding:20px }
+.roads .plot { height:245px; position:relative }
+.roads #districts,.roads #gaps { display:grid; grid-template-columns:1fr 1fr; gap:6px 28px; margin:16px 0 }
+#infra.roads #gaps button { text-align:left; padding:14px; background:#f6f9fc; border-color:var(--line); color:#263a50 }
+#infra.roads #gaps strong { display:block; font-size:26px }
+#infra.roads .rank { display:grid; grid-template-columns:35% 1fr 24%; align-items:center; gap:6px; text-align:left; width:100%; border:none; padding:6px 3px; margin:2px 0 }
+#infra.roads .rank:hover,#infra.roads #gaps button:hover { background:#eef9f7; color:var(--teal) }
+.roads .rank i { height:12px; border-radius:4px; background:#345582 }
+.roads .rank b { text-align:right; font-weight:600 }
+.roads .rank:disabled { opacity:.55 }
+.roads #bridgeMatrix td:not(:first-child) { text-align:center; border-radius:6px }
+#infra.roads #bridgeMatrix table { border-spacing:3px; white-space:normal }
+#infra.roads #bridgeMatrix th { text-align:center }
+@media(max-width:1100px) { .roads #districts { grid-template-columns:1fr } }

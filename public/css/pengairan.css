@@ -1,0 +1,24 @@
+#infra.water .explore { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:#eef9f7; border-color:#cbe7e2 }
+#infra.water #browse { background:var(--teal); color:white; padding:10px 16px; font-weight:650 }
+#infra.water .kpi i { background:#e6f5f2; color:#13776e }
+#infra.water .pending { background:#fff7e9; border-color:#f3dfbf; overflow-wrap:anywhere }
+#infra.water .pending i { color:#96591c; background:#ffebc5 }
+#infra.water .pending strong { font-size:17px; margin:8px 0 }
+.water .water-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+.water .plot { height:245px; position:relative }
+.water .segments { display:flex; height:34px; border-radius:6px; overflow:hidden; margin:16px 0 10px }
+.water .segments span { display:grid; place-items:center; font-size:12px; color:white; font-weight:bold }
+#infra.water .key,#infra.water .rank { display:flex; align-items:center; gap:6px; border:none; width:100%; text-align:left; padding:6px 2px }
+#infra.water .key:hover,#infra.water .rank:hover { color:var(--teal); background:#eff9f7 }
+.water .key i { width:10px; height:10px; border-radius:3px }
+.water .key b { margin-left:auto }
+.water .rank span { width:38%; flex-shrink:0 }
+.water .rank i { display:block; height:13px; background:#345582; border-radius:4px }
+.water .rank div { flex:1 }
+.water .rank b { min-width:50px; text-align:right }
+.water #types { margin-top:12px }
+.water .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px }
+#infra.water .stats button { background:#f7f9fc; text-align:left; border-color:var(--line) }
+#infra.water .stats button:hover { color:var(--teal); border-color:var(--teal) }
+.water .stats strong { display:block; font-size:18px }
+@media(max-width:1180px) { .water .water-grid { grid-template-columns:1fr } }
