@@ -310,6 +310,7 @@
                         <a href="{{ route('perencanaan.target-realisasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('perencanaan.target-realisasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Target &amp; Realisasi</a>
                     </div>
                 </div>
+                @include('Ketenagakerjaan.menu')
             </div>
 
             <!-- ==================== MAIN CONTENT ==================== -->

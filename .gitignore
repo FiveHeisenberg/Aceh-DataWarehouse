@@ -20,6 +20,12 @@
 /storage/*.key
 /storage/pail
 /vendor
+
+/plans
+/db
+context.md
+j.md
+
 Homestead.json
 Homestead.yaml
 Thumbs.db
