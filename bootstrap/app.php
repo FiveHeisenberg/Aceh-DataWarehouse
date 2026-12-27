@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/Infrastruktur/web.php',
             __DIR__.'/../routes/Dinsos/web.php',
             __DIR__.'/../routes/Fiskal/web.php',
+            __DIR__.'/../routes/Pariwisata/web.php',
 
             // __DIR__.'/../routes/sosial/web.php',
             // __DIR__.'/../routes/kesehatan/web.php',

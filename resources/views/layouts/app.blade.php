@@ -234,25 +234,6 @@
                     </div>
                 </div>
 
-                <!-- Dinas Sosial -->
-                <div class="mb-1 sidebar-menu-item">
-                    <a href="#submenuDinsos" data-bs-toggle="collapse" role="button"
-                       aria-expanded="{{ request()->routeIs('dinsos.*') ? 'true' : 'false' }}"
-                       aria-controls="submenuDinsos"
-                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-people me-2" style="font-size: 18px;"></i>
-                            <span style="font-weight: 600; font-size: 14px;">Dinas Sosial</span>
-                        </div>
-                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
-                    </a>
-                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dinsos.*') ? 'show' : '' }}" id="submenuDinsos" data-bs-parent="#sidebarMenu">
-                        <a href="{{ route('dinsos.ringkasan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ringkasan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Sosial</a>
-                        <a href="{{ route('dinsos.ppks') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ppks') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data PPKS</a>
-                        <a href="{{ route('dinsos.bansos') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.bansos') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Program Bansos</a>
-                        <a href="{{ route('dinsos.rumah-tangga') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.rumah-tangga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rumah Tangga dan PSKS</a>
-                    </div>
-                </div>
 
                 <!-- Ekonomi Pangan -->
                 <div class="mb-1 sidebar-menu-item">
@@ -376,6 +357,26 @@
                     </div>
                 </div>
 
+                <!-- Dinas Sosial -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuDinsos" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('dinsos.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuDinsos"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-people me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Dinas Sosial</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dinsos.*') ? 'show' : '' }}" id="submenuDinsos" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('dinsos.ringkasan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ringkasan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Sosial</a>
+                        <a href="{{ route('dinsos.ppks') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.ppks') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Data PPKS</a>
+                        <a href="{{ route('dinsos.bansos') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.bansos') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Program Bansos</a>
+                        <a href="{{ route('dinsos.rumah-tangga') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dinsos.rumah-tangga') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Rumah Tangga dan PSKS</a>
+                    </div>
+                </div>
+
                 {{-- Fiskal --}}
                 <div class="mb-1 sidebar-menu-item">
                     <a href="#submenuFiskal" data-bs-toggle="collapse" role="button"
@@ -394,6 +395,27 @@
                         <a href="{{ route('fiskal.belanja') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.belanja') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Belanja dan Serapan</a>
                         <a href="{{ route('fiskal.transfer') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.transfer') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Transfer dan Dana Otsus</a>
                         <a href="{{ route('fiskal.pengadaan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('fiskal.pengadaan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pengadaan dan Aset</a>
+                    </div>
+                </div>
+
+                {{-- Pariwisata --}}
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuPariwisata" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('pariwisata.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuPariwisata"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-compass me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Disbudpar</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('pariwisata.*') ? 'show' : '' }}" id="submenuPariwisata" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('pariwisata.ringkasan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('pariwisata.ringkasan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan</a>
+                        <a href="{{ route('pariwisata.kunjungan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('pariwisata.kunjungan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kunjungan dan Pemasaran</a>
+                        <a href="{{ route('pariwisata.destinasi') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('pariwisata.destinasi') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Destinasi dan Akomodasi</a>
+                        <a href="{{ route('pariwisata.kebudayaan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('pariwisata.kebudayaan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kebudayaan</a>
+                        <a href="{{ route('pariwisata.ekraf') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('pariwisata.ekraf') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ekonomi Kreatif</a>
                     </div>
                 </div>
             </div>
