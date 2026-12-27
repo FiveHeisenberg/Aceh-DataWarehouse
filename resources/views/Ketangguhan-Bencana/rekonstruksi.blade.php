@@ -142,6 +142,10 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     @php
         $peak = fn (array $rows, string $key) => ($values = array_column($rows, $key)) ? max($values) : 1;
@@ -153,65 +157,28 @@
 
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview') }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Rekonstruksi</li>
             </ol>
         </nav>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="ov-badge teal"><span class="ov-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
         <h1 class="ov-title">Rekonstruksi <span class="accent">Pascabencana</span></h1>
 
         <div class="ov-hero mt-3">
             <div class="eyebrow">Pertanyaan utama</div>
-            <div class="q">Seberapa tepat waktu proyek rekonstruksi, dan seberapa besar kerugian terpulihkan?</div>
+            <div class="q">Berapa persen proyek selesai tepat waktu?</div>
             <div class="row-hero">
                 <div class="big">{{ $kpis[2]['value'] }} <span>{{ $kpis[2]['unit'] }}</span></div>
                 <span class="pill">{{ $kpis[1]['value'] }} proyek telah selesai · rata-rata progres {{ $kpis[3]['value'] }}</span>
             </div>
         </div>
 
-        <div class="ov-filter mt-3">
-            <div class="d-flex flex-wrap align-items-center gap-3 gap-lg-4">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPeriode">Periode</label>
-                    <select id="fPeriode" class="form-select form-select-sm">
-                        <option selected>{{ $filters['periode'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fBanding">Bandingkan dengan</label>
-                    <select id="fBanding" class="form-select form-select-sm">
-                        <option selected>{{ $filters['bandingkan'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPosisi">Posisi data per</label>
-                    <select id="fPosisi" class="form-select form-select-sm">
-                        <option selected>{{ $filters['posisi'] }}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fWilayah">Kabupaten/Kota</label>
-                    <select id="fWilayah" class="form-select form-select-sm">
-                        <option selected>{{ $filters['wilayah'] }}</option>
-                    </select>
-                </div>
-                <button type="button" class="ov-btn-ghost">Filter lainnya (3)</button>
-                <button type="button" class="ov-btn-ghost">Atur ulang</button>
-            </div>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2 mt-2 mb-3">
-            @foreach ($statusChips as $chip)
-                <span class="ov-chip {{ $chip['tone'] }}">{{ $chip['label'] }}</span>
-            @endforeach
-        </div>
+        @include('Ketangguhan-Bencana.filters')
 
         <div class="row g-3 mb-3">
             @foreach ($kpis as $k)
@@ -248,10 +215,33 @@
 
         <div class="row g-3 mb-3">
             <div class="col-xl-6">
+                @include('Ketangguhan-Bencana.recovery-chart', ['series' => ['recon' => 'Proyek selesai', 'timely' => 'Tepat waktu dari proyek selesai']])
+            </div>
+            <div class="col-xl-6">
+                <div class="ov-card h-100">
+                    <div class="ov-card-h">
+                        <p class="ov-card-title">Rasio Anggaran Pemulihan per Kejadian</p>
+                        <p class="ov-card-sub">Anggaran rehabilitasi dan rekonstruksi dibagi estimasi kerugian.</p>
+                    </div>
+                    <div class="ov-card-body">
+                        @foreach ($recovery['ratios'] as $label => $ratio)
+                            <div class="d-flex justify-content-between small mt-2">
+                                <span>{{ $label }}</span><strong>{{ number_format($ratio, 1, ',', '.') }}%</strong>
+                            </div>
+                            <div class="progress" style="height:6px">
+                                <div class="progress-bar" style="background:#2f4b78;width:{{ 100 * $ratio / max(1, max($recovery['ratios'])) }}%"></div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-xl-6">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
                         <p class="ov-card-title">Keterlambatan menurut Jenis Pembangunan</p>
-                        <p class="ov-card-sub">Rata-rata hari melewati target; jumlah proyek terlambat di kanan</p>
+                        <p class="ov-card-sub">Rata-rata hari terlambat hingga selesai atau hingga tanggal muat untuk proyek berjalan.</p>
                     </div>
                     <div class="ov-card-body pt-3">
                         @forelse ($keterlambatan as $t)
@@ -320,7 +310,7 @@
                         <p class="ov-card-title">Status dan Sumber Dana</p>
                     </div>
                     <div class="ov-card-body pt-2">
-                        <div class="ov-block-label">Status proyek (posisi 30 Nov 2026)</div>
+                        <div class="ov-block-label">Status proyek (posisi {{ $filters['posisi'] }})</div>
                         <div class="ov-stack">
                             @foreach ($statusProyek as $s)
                                 <div class="seg" style="width: {{ $s['pct'] }}%; background: {{ $s['color'] }};">{{ $s['pct'] }}%</div>
@@ -358,7 +348,7 @@
                         <thead>
                             <tr>
                                 <th>Sumber</th>
-                                <th>Terakhir ETL</th>
+                                <th>Terakhir dimuat</th>
                                 <th class="text-center">Status</th>
                                 <th>Kelengkapan</th>
                                 <th>Dampak pada indikator</th>
@@ -378,16 +368,13 @@
                     </table>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-                    <button type="button" class="ov-btn-ghost">Lihat definisi KPI</button>
-                    <button type="button" class="ov-btn-ghost">Asal kolom sumber</button>
-                    <span class="ov-note ms-auto">Periode data: Mar 2024 – 30 Nov 2026 · Versi KPI: v1.3</span>
+                    @include('Ketangguhan-Bencana.guide')
                 </div>
             </div>
         </div>
 
         <p class="ov-footer-note mb-2">
             <b>Sumber data:</b> dwh.fact_rekonstruksi · <b>Periode:</b> mengikuti tanggal mulai/target/aktual yang tersedia.
-            Tren historis belum tersedia karena warehouse belum menyimpan snapshot progres berkala.
             Anggaran dan estimasi kerugian adalah nilai tercatat (rencana, kontrak, atau realisasi belum dikonfirmasi).
         </p>
     </div>
@@ -402,48 +389,6 @@
             Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
             Chart.defaults.font.size = 11;
             Chart.defaults.color = '#64748b';
-
-            const runningIndex = targetAktual.labels.length - 1;
-
-            const bandPlugin = {
-                id: 'runningBand',
-                afterDraw(chart) {
-                    const { ctx, chartArea, scales } = chart;
-                    const x = scales.x.getPixelForValue(runningIndex);
-                    const prev = scales.x.getPixelForValue(runningIndex - 1);
-                    const left = (prev + x) / 2;
-                    ctx.save();
-                    ctx.fillStyle = 'rgba(253, 246, 231, .7)';
-                    ctx.fillRect(left, chartArea.top, chartArea.right - left, chartArea.bottom - chartArea.top);
-                    ctx.fillStyle = '#a86b12';
-                    ctx.font = '10px Segoe UI';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('berjalan', x, chartArea.bottom - 4);
-                    ctx.restore();
-                },
-            };
-
-            const snapshotPlugin = {
-                id: 'snapshotLine',
-                afterDraw(chart) {
-                    const { ctx, chartArea, scales } = chart;
-                    const idx = targetAktual.labels.indexOf("Q1'26");
-                    if (idx < 1) return;
-                    const x = (scales.x.getPixelForValue(idx) + scales.x.getPixelForValue(idx - 1)) / 2;
-                    ctx.save();
-                    ctx.strokeStyle = '#d99a2b';
-                    ctx.setLineDash([3, 3]);
-                    ctx.beginPath();
-                    ctx.moveTo(x, chartArea.top);
-                    ctx.lineTo(x, chartArea.bottom);
-                    ctx.stroke();
-                    ctx.fillStyle = '#a86b12';
-                    ctx.font = '10px Segoe UI';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('snapshot status mulai 5 Okt', x, chartArea.top + 10);
-                    ctx.restore();
-                },
-            };
 
             const _el_targetAktualChart = document.getElementById('targetAktualChart');
             if (_el_targetAktualChart) new Chart(_el_targetAktualChart, {
@@ -461,7 +406,7 @@
                             tension: 0.3,
                         },
                         {
-                            label: 'Selesai aktual kumulatif (' + targetAktual.aktual[targetAktual.aktual.length - 1] + ')',
+                            label: 'Selesai aktual kumulatif (' + Math.max(0, ...targetAktual.aktual) + ')',
                             data: targetAktual.aktual,
                             borderColor: '#2f4b78',
                             backgroundColor: '#2f4b78',
@@ -484,7 +429,7 @@
                         legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 12 } },
                     },
                 },
-                plugins: [bandPlugin, snapshotPlugin],
+
             });
 
         });

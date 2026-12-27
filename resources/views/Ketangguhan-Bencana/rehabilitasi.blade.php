@@ -134,10 +134,14 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     @php
         $peak = fn (array $rows, string $key) => ($values = array_column($rows, $key)) ? max($values) : 1;
-        $telatMax = $peak($keterlambatan, 'hari');
+
         $rumahMax = $peak($perbaikanRumah, 'value');
     @endphp
 
@@ -145,65 +149,28 @@
 
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview') }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Rehabilitasi</li>
             </ol>
         </nav>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="ov-badge teal"><span class="ov-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
         <h1 class="ov-title">Rehabilitasi <span class="accent">Pascabencana</span></h1>
 
         <div class="ov-hero mt-3">
             <div class="eyebrow">Pertanyaan utama</div>
-            <div class="q">Seberapa jauh pemulihan berjalan dibanding rencana?</div>
+            <div class="q">Berapa banyak kegiatan rehabilitasi yang sudah selesai?</div>
             <div class="row-hero">
                 <div class="big">{{ $kpis[1]['value'] }} <span>{{ $kpis[1]['unit'] }}</span></div>
-                <span class="pill">rata-rata progres {{ $kpis[2]['value'] }} · {{ $kpis[3]['unit'] }}</span>
+                <span class="pill">Rata-rata progres {{ $kpis[2]['value'] }}</span>
             </div>
         </div>
 
-        <div class="ov-filter mt-3">
-            <div class="d-flex flex-wrap align-items-center gap-3 gap-lg-4">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPeriode">Periode</label>
-                    <select id="fPeriode" class="form-select form-select-sm">
-                        <option selected>{{ $filters['periode'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fBanding">Bandingkan dengan</label>
-                    <select id="fBanding" class="form-select form-select-sm">
-                        <option selected>{{ $filters['bandingkan'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPosisi">Posisi data per</label>
-                    <select id="fPosisi" class="form-select form-select-sm">
-                        <option selected>{{ $filters['posisi'] }}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fWilayah">Kabupaten/Kota</label>
-                    <select id="fWilayah" class="form-select form-select-sm">
-                        <option selected>{{ $filters['wilayah'] }}</option>
-                    </select>
-                </div>
-                <button type="button" class="ov-btn-ghost">Filter lainnya (3)</button>
-                <button type="button" class="ov-btn-ghost">Atur ulang</button>
-            </div>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2 mt-2 mb-3">
-            @foreach ($statusChips as $chip)
-                <span class="ov-chip {{ $chip['tone'] }}">{{ $chip['label'] }}</span>
-            @endforeach
-        </div>
+        @include('Ketangguhan-Bencana.filters')
 
         <div class="row g-3 mb-3">
             @foreach ($kpis as $k)
@@ -228,42 +195,15 @@
             @endforeach
         </div>
 
-        <div class="row g-3 mb-3">
-            <div class="col-12">
-                <div class="ov-card h-100">
-                    <div class="ov-card-h">
-                        <p class="ov-card-title">Keterlambatan menurut Jenis Rehabilitasi</p>
-                        <p class="ov-card-sub">Rata-rata hari melewati jadwal; jumlah kegiatan terlambat di kanan</p>
-                    </div>
-                    <div class="ov-card-body pt-3">
-                        @forelse ($keterlambatan as $t)
-                            <div class="ov-hbar">
-                                <div class="nm">{{ $t['jenis'] }}</div>
-                                <div class="track">
-                                    <div class="fill" style="width: {{ $telatMax > 0 ? round($t['hari'] / $telatMax * 100) : 0 }}%;"></div>
-                                </div>
-                                <div class="val">{{ $t['hari'] }} hari · {{ $t['jumlah'] }}</div>
-                            </div>
-                        @empty
-                            <div style="padding:2rem 1rem;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;">Tidak ada kegiatan yang terlambat berdasarkan tanggal selesai yang tercatat.</div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
+        <div class="ov-card mb-3">
+            <div class="ov-card-h"><p class="ov-card-title">Kegiatan Dimulai dan Selesai (kumulatif)</p></div>
+            <div class="ov-card-body"><div class="ov-chart"><canvas id="activities"></canvas></div></div>
         </div>
-
         <div class="row g-3 mb-3">
             <div class="col-xl-6">
-                <div class="ov-card h-100">
-                    <div class="ov-card-h">
-                        <p class="ov-card-title">Progres terhadap Waktu Terpakai</p>
-                        <p class="ov-card-sub">Tiap titik = satu kegiatan yang belum selesai ({{ count($progresWaktu) }} kegiatan)</p>
-                    </div>
-                    <div class="ov-card-body">
-                        <div class="ov-chart" style="height:280px;"><canvas id="progresChart"></canvas></div>
-                    </div>
-                </div>
+                @include('Ketangguhan-Bencana.recovery-chart', ['series' => ['rehab' => 'Kegiatan selesai', 'progress' => 'Rata-rata progres']])
             </div>
+
             <div class="col-xl-6">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
@@ -292,7 +232,7 @@
             <div class="col-xl-6">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
-                        <p class="ov-card-title">Status Pelaksanaan <span class="ov-note">(posisi 30 Nov 2026)</span></p>
+                        <p class="ov-card-title">Status Pelaksanaan <span class="ov-note">(posisi {{ $filters['posisi'] }})</span></p>
                     </div>
                     <div class="ov-card-body pt-2">
                         <div class="ov-stack">
@@ -340,7 +280,7 @@
                         <thead>
                             <tr>
                                 <th>Sumber</th>
-                                <th>Terakhir ETL</th>
+                                <th>Terakhir dimuat</th>
                                 <th class="text-center">Status</th>
                                 <th>Kelengkapan</th>
                                 <th>Dampak pada indikator</th>
@@ -360,16 +300,13 @@
                     </table>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-                    <button type="button" class="ov-btn-ghost">Lihat definisi KPI</button>
-                    <button type="button" class="ov-btn-ghost">Asal kolom sumber</button>
-                    <span class="ov-note ms-auto">Periode data: Mar 2024 – 30 Nov 2026 · Versi KPI: v1.3</span>
+                    @include('Ketangguhan-Bencana.guide')
                 </div>
             </div>
         </div>
 
         <p class="ov-footer-note mb-2">
             <b>Sumber data:</b> dwh.fact_rehabilitasi · <b>Periode:</b> mengikuti tanggal mulai/selesai yang tersedia.
-            Tren historis belum tersedia karena warehouse belum menyimpan snapshot progres berkala.
             Anggaran dan estimasi kerugian adalah nilai tercatat (rencana, kontrak, atau realisasi belum dikonfirmasi).
         </p>
     </div>
@@ -378,51 +315,17 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const progres = @json($progresWaktu);
-
-            const warna = { ok: '#2f4b78', late: '#d99a2b', far: '#b42318' };
-            const grup = { ok: [], late: [], far: [] };
-            const nama = { ok: 'sesuai atau lebih cepat', late: 'mulai tertinggal', far: 'jauh tertinggal' };
-            progres.forEach((p) => grup[p.tone].push({ x: p.waktu, y: p.progres }));
-
-            const _el_progresChart = document.getElementById('progresChart');
-            if (_el_progresChart) new Chart(_el_progresChart, {
-                type: 'scatter',
-                data: {
-                    datasets: [
-                        ...Object.keys(grup).map((tone) => ({
-                            label: nama[tone],
-                            data: grup[tone],
-                            backgroundColor: warna[tone],
-                            pointRadius: 5,
-                            pointHoverRadius: 7,
-                        })),
-                        {
-                            label: 'Garis sesuai jadwal',
-                            data: [{ x: 0, y: 0 }, { x: 100, y: 100 }],
-                            type: 'line',
-                            borderColor: '#cbd5e1',
-                            borderDash: [4, 4],
-                            borderWidth: 1.5,
-                            pointRadius: 0,
-                            fill: false,
-                        },
-                    ],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: { min: 0, max: 105, ticks: { callback: (v) => v + '%' }, title: { display: true, text: 'Waktu terpakai (%)', font: { size: 10 } }, grid: { color: '#eef2f7' } },
-                        y: { min: 0, max: 110, ticks: { callback: (v) => v + '%' }, title: { display: true, text: 'Progres (%)', font: { size: 10 } }, grid: { color: '#eef2f7' } },
-                    },
-                    plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 8, usePointStyle: true, pointStyle: 'circle', padding: 10, filter: (item) => item.text !== 'Garis sesuai jadwal' } },
-                        tooltip: { callbacks: { label: (ctx) => 'Waktu ' + ctx.raw.x + '% · progres ' + ctx.raw.y + '%' } },
-                    },
-                },
-            });
-        });
+    const activities = @json($cumulative);
+    new Chart(document.getElementById('activities'), {
+        type: 'line',
+        data: {
+            labels: Object.keys(activities),
+            datasets: ['Dimulai', 'Selesai'].map((label, index) => ({
+                label, data: Object.values(activities).map(row => row[label]),
+                borderColor: ['#2f4b78', '#2f855a'][index], tension: 0
+            }))
+        },
+        options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
     </script>
 @endpush

@@ -116,21 +116,25 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     <div class="dk-wrap container-fluid py-3">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview') }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.kejadian-dampak') }}" class="text-decoration-none text-dark">Kejadian &amp; Dampak</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.daftar-kejadian') }}" class="text-decoration-none text-dark">Daftar Kejadian</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.kejadian-dampak', $filters['active']) }}" class="text-decoration-none text-dark">Kejadian &amp; Dampak</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.daftar-kejadian', $filters['active']) }}" class="text-decoration-none text-dark">Daftar Kejadian</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Detail</li>
             </ol>
         </nav>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="dk-badge teal"><span class="dk-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="dk-badge amber"><span class="dk-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="dk-badge amber"><span class="dk-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
 
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
@@ -139,24 +143,15 @@
                 <p class="dk-sub">{{ $namaKejadian }} · id_bencana {{ $id ?: '—' }}</p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{{ route('ketangguhan-bencana.daftar-kejadian') }}" class="dk-btn"><i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Kejadian</a>
+                <a href="{{ route('ketangguhan-bencana.daftar-kejadian', $filters['active']) }}" class="dk-btn"><i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Kejadian</a>
                 @if ($detail)
-                    <button type="button" class="dk-btn" onclick="window.print()"><i class="bi bi-download me-1"></i> Ekspor rincian</button>
+                    <button type="button" class="dk-btn" onclick="window.print()"><i class="bi bi-printer me-1"></i> Cetak rincian</button>
                 @endif
-                <select class="dk-select" aria-label="Posisi data">
-                    <option selected>{{ $filters['posisi'] }}</option>
-                </select>
+                <span class="text-secondary small">Data dimuat {{ $filters['posisi'] }}</span>
             </div>
         </div>
 
-        <div class="d-flex flex-wrap align-items-center gap-2 mt-3 dk-chip-row">
-            @foreach ($statusChips as $chip)
-                <span class="dk-chip {{ $chip['tone'] === 'warn' ? 'warn' : '' }}">
-                    @if ($chip['tone'] === 'warn') <span class="dk-dot"></span> @endif
-                    {{ $chip['label'] }}
-                </span>
-            @endforeach
-        </div>
+
 
         @if ($detail)
             <div class="row g-3 mt-1 mb-3">
@@ -276,54 +271,24 @@
                                 <p class="dk-note mb-0 mt-2">Jumlah bantuan per satuan tidak dijumlahkan lintas satuan (paket, box, unit).</p>
                             @endif
                             @if ($section['id'] === 'kerusakan')
-                                <p class="dk-note mb-0 mt-2">Tabel menampilkan bagian dari catatan kerusakan. Estimasi kosong tidak dihitung nol.</p>
+                                <p class="dk-note mb-0 mt-2">Lokasi mengikuti catatan kerusakan setiap objek.</p>
                             @endif
                         </div>
                     </div>
                 </div>
             @endforeach
 
-            <div class="dk-card mb-3">
-                <div class="dk-card-h">
-                    <p class="dk-card-title">Riwayat Perubahan Data Kejadian</p>
-                    <p class="dk-card-sub">Riwayat historis belum tersedia pada sumber data warehouse.</p>
-                </div>
-                <div class="dk-card-body">
-                    <div class="table-responsive">
-                        <table class="table table-sm dk-table align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Waktu</th>
-                                    <th>Perubahan</th>
-                                    <th>Sebelum → sesudah</th>
-                                    <th>Sumber</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($detail['riwayat'] as $item)
-                                    <tr>
-                                        <td>{{ $item['waktu'] }}</td>
-                                        <td class="first">{{ $item['perubahan'] }}</td>
-                                        <td>{{ $item['nilai'] }}</td>
-                                        <td>{{ $item['sumber'] }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
         @else
             <div class="dk-card dk-empty mt-1 mb-3">
                 <i class="bi bi-info-circle"></i>
                 <h2>Rincian untuk kejadian ini belum tersedia</h2>
                 <p>Pilih kejadian dari daftar untuk melihat ringkasan faktual yang tersedia di data warehouse.</p>
-                <a href="{{ route('ketangguhan-bencana.daftar-kejadian') }}" class="dk-btn">Kembali ke Daftar Kejadian</a>
+                <a href="{{ route('ketangguhan-bencana.daftar-kejadian', $filters['active']) }}" class="dk-btn">Kembali ke Daftar Kejadian</a>
             </div>
         @endif
 
         <p class="dk-note mb-0">
-            Terakhir diperbarui: {{ $filters['posisi'] }} · Sumber data: db_ketaben · Periode: {{ $filters['periode'] }}.
+            Terakhir diperbarui: {{ $filters['posisi'] }} · Sumber data: DWH · Periode: {{ $filters['periode'] }}.
             Angka merupakan data yang tersedia di warehouse. Anggaran dan estimasi kerugian adalah nilai tercatat (rencana, kontrak, atau realisasi belum dikonfirmasi).
         </p>
     </div>

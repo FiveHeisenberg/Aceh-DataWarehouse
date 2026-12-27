@@ -196,10 +196,14 @@
     </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bencana.css') }}">
+@endpush
+
 @section('content')
     @php
         $rankValues = array_column($ranking, 'value');
-        $rankMax = $rankValues ? max($rankValues) : 1;
+        $rankMax = $rankValues ? max(1, max($rankValues)) : 1;
         $statusTotal = array_sum(array_column($statusTanggap, 'pct'));
         $tanggapDaruratCount = 0;
         foreach ($statusTanggap as $st) {
@@ -215,8 +219,8 @@
         {{-- Breadcrumb --}}
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb small mb-2">
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Home</a></li>
-                <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('index') }}" class="text-decoration-none text-dark">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('ketangguhan-bencana.overview', $filters['active']) }}" class="text-decoration-none text-dark">Ketangguhan Bencana</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Overview Bencana</li>
             </ol>
         </nav>
@@ -224,50 +228,12 @@
         {{-- Header --}}
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <span class="ov-badge teal"><span class="ov-badge-dot" style="background:#0d9488;"></span> Ketangguhan Bencana</span>
-            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Data warehouse terhubung</span>
+            <span class="ov-badge amber"><span class="ov-badge-dot" style="background:#d99a2b;"></span> Gudang data Aceh · DWH</span>
         </div>
         <h1 class="ov-title">Overview <span class="accent">Bencana</span></h1>
 
         {{-- Filter --}}
-        <div class="ov-filter mt-3">
-            <div class="d-flex flex-wrap align-items-center gap-3 gap-lg-4">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPeriode">Periode</label>
-                    <select id="fPeriode" class="form-select form-select-sm">
-                        <option selected>{{ $filters['periode'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fBanding">Bandingkan dengan</label>
-                    <select id="fBanding" class="form-select form-select-sm">
-                        <option selected>{{ $filters['bandingkan'] }}</option>
-                    </select>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fPosisi">Posisi data per</label>
-                    <select id="fPosisi" class="form-select form-select-sm">
-                        <option selected>{{ $filters['posisi'] }}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <div class="d-flex align-items-center gap-2">
-                    <label for="fWilayah">Kabupaten/Kota</label>
-                    <select id="fWilayah" class="form-select form-select-sm">
-                        <option selected>{{ $filters['wilayah'] }}</option>
-                    </select>
-                </div>
-                <button type="button" class="ov-btn-ghost">Filter lainnya (3)</button>
-                <button type="button" class="ov-btn-ghost">Atur ulang</button>
-            </div>
-        </div>
-
-        {{-- Status chips --}}
-        <div class="d-flex flex-wrap gap-2 mt-2 mb-3">
-            @foreach ($statusChips as $chip)
-                <span class="ov-chip {{ $chip['tone'] }}">{{ $chip['label'] }}</span>
-            @endforeach
-        </div>
+        @include('Ketangguhan-Bencana.filters')
 
         {{-- KPI --}}
         <div class="row g-3 mb-3">
@@ -284,7 +250,7 @@
                                     {{ $k['delta'] }}
                                 </span>
                                 <span class="k-note">{{ $k['note'] }}</span>
-                                <a href="{{ route('ketangguhan-bencana.daftar-kejadian') }}" class="k-note text-decoration-none">Lihat kejadian ›</a>
+                                <a href="{{ route('ketangguhan-bencana.daftar-kejadian', ['buka' => 'semua'] + ($k['label'] === 'Tanggap Darurat' ? ['status' => 'tanggap darurat'] : []) + $filters['active']) }}" class="k-note text-decoration-none">Lihat kejadian ›</a>
                             </div>
                         @if (!empty($k['warn']))
                             <div class="k-warn"><i class="bi bi-exclamation-circle"></i><span>{{ $k['warn'] }}</span></div>
@@ -304,15 +270,15 @@
                     </div>
                     <div class="ov-card-body">
                         <div class="ov-chart"><canvas id="quarterChart"></canvas></div>
-                        <p class="ov-note mt-2 mb-0">Triwulan berjalan belum lengkap; angka dibaca sebagai tren, bukan total tahun penuh.</p>
+                        <p class="ov-note mt-2 mb-0">Periode terakhir mencakup catatan hingga tanggal muat data.</p>
                     </div>
                 </div>
             </div>
             <div class="col-xl-5">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
-                        <p class="ov-card-title">Perbandingan Tahunan</p>
-                        <p class="ov-card-sub">Selisih 2026 vs 2025.</p>
+                        <p class="ov-card-title">{{ count($filters['years']) > 1 ? 'Perbandingan Tahunan' : 'Ringkasan Tahunan' }}</p>
+                        <p class="ov-card-sub">{{ count($filters['years']) > 1 ? 'Selisih dua tahun terakhir.' : 'Sesuai tahun kejadian.' }}</p>
                     </div>
                     <div class="ov-card-body pt-1">
                         <div class="table-responsive">
@@ -320,25 +286,28 @@
                                 <thead>
                                     <tr>
                                         <th>Indikator</th>
-                                        <th class="num">2024</th>
-                                        <th class="num">2025</th>
-                                        <th class="num">2026</th>
-                                        <th class="num">Selisih</th>
+                                        @foreach ($filters['years'] as $year)
+                                            <th class="num">{{ $year }}</th>
+                                        @endforeach
+                                        @if (count($filters['years']) > 1)
+                                            <th class="num">Selisih</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($comparison as $row)
                                         <tr>
                                             <td class="first">{{ $row['indikator'] }}</td>
-                                            <td class="num">{{ $row['y2024'] }}</td>
-                                            <td class="num">{{ $row['y2025'] }}</td>
-                                            <td class="num fw-bold">{{ $row['y2026'] }}</td>
-                                            <td class="num">
-                                                <span class="k-delta {{ $row['tone'] }}">
-                                                    @if ($row['tone'] === 'up')<span class="tri">▲</span>@elseif ($row['tone'] === 'down')<span class="tri">▼</span>@endif
-                                                    {{ trim(str_replace(['▼', '▲'], '', $row['selisih'])) }}
-                                                </span>
-                                            </td>
+                                            @foreach ($row['values'] as $value)
+                                                <td class="num">{{ $value }}</td>
+                                            @endforeach
+                                            @if (count($filters['years']) > 1)
+                                                <td class="num">
+                                                    <span class="k-delta {{ $row['tone'] }}">
+                                                        {{ ['up' => '▲', 'down' => '▼', 'flat' => ''][$row['tone']] }} {{ $row['selisih'] }}
+                                                    </span>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -351,7 +320,7 @@
 
         {{-- Row 2: loss vs budget --}}
         <div class="row g-3 mb-3">
-            <div class="col-12">
+            <div class="col-xl-6">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
                         <p class="ov-card-title">Kerugian vs Anggaran Pemulihan per Tahun</p>
@@ -363,6 +332,9 @@
                     </div>
                 </div>
             </div>
+            <div class="col-xl-6">
+                @include('Ketangguhan-Bencana.recovery-chart', ['series' => ['rehab' => 'Rehabilitasi selesai', 'recon' => 'Rekonstruksi selesai']])
+            </div>
         </div>
 
         {{-- Map + ranking --}}
@@ -372,12 +344,13 @@
                     <div class="ov-card-h d-flex justify-content-between align-items-start flex-wrap gap-2">
                         <div>
                             <p class="ov-card-title">Peta Intensitas Dampak</p>
-                            <p class="ov-card-sub">Terdampak = meninggal + mengungsi. Wilayah memakai dim_wilayah v1.</p>
+                            <p class="ov-card-sub">Seluruh kejadian menurut kabupaten/kota.</p>
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             <div class="ov-toggle" role="group" aria-label="Mode peta">
                                 <button type="button" data-map-mode="kejadian" class="active">Jumlah kejadian</button>
-                                <button type="button" data-map-mode="dampak">Warga terdampak</button>
+                                <button type="button" data-map-mode="dampak">Korban meninggal</button>
+                                <button type="button" data-map-mode="loss">Estimasi kerugian</button>
                             </div>
                             <button type="button" class="ov-icon-btn" id="mapExpand" aria-pressed="false" aria-label="Perbesar peta" title="Perbesar peta">
                                 <i class="bi bi-arrows-fullscreen"></i>
@@ -386,15 +359,15 @@
                     </div>
                     <div class="ov-card-body pt-2">
                         <div id="ovMap"></div>
-                        <p class="ov-note mt-2 mb-0">Penyebut penduduk per kabupaten/kota belum tersedia di sumber bencana. Peta menampilkan agregasi wilayah, bukan titik presisi kejadian.</p>
+
                     </div>
                 </div>
             </div>
             <div class="col-xl-5 rank-col">
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
-                        <p class="ov-card-title">Warga Terdampak</p>
-                        <p class="ov-card-sub">Lima kabupaten/kota tertinggi berdasarkan meninggal + mengungsi.</p>
+                        <p class="ov-card-title">Korban Meninggal</p>
+                        <p class="ov-card-sub">Lima kabupaten/kota dengan jumlah tertinggi.</p>
                     </div>
                     <div class="ov-card-body pt-2">
                         @foreach ($ranking as $r)
@@ -406,7 +379,7 @@
                                 <div class="ov-rank-val">{{ number_format($r['value'], 0, ',', '.') }}</div>
                             </div>
                         @endforeach
-                        <p class="ov-note mt-2 mb-0">Penyebut penduduk belum tersedia; ditampilkan sebagai jumlah absolut.</p>
+
                     </div>
                 </div>
             </div>
@@ -436,7 +409,7 @@
                             @foreach ($matrix as $m)
                                 <tr>
                                     <td>
-                                        <a href="{{ route('ketangguhan-bencana.detail-kejadian', $m['id']) }}" class="first text-decoration-none">{{ $m['nama'] }}</a>
+                                        <a href="{{ route('ketangguhan-bencana.detail-kejadian', ['id' => $m['id']] + $filters['active']) }}" class="first text-decoration-none">{{ $m['nama'] }}</a>
                                         <div class="ov-note">{{ $m['jenis'] }} · {{ $m['tanggal'] }}</div>
                                     </td>
                                     <td class="num">{{ $m['korban'] }}</td>
@@ -465,7 +438,7 @@
                 <div class="ov-card h-100">
                     <div class="ov-card-h">
                         <p class="ov-card-title">Jenis Bencana menurut Keparahan</p>
-                        <p class="ov-card-sub">Jumlah kejadian 2024–2026.</p>
+                        <p class="ov-card-sub">Jumlah kejadian sesuai filter.</p>
                     </div>
                     <div class="ov-card-body pt-2">
                         <table class="ov-sev">
@@ -538,7 +511,7 @@
                         <thead>
                             <tr>
                                 <th>Sumber</th>
-                                <th>Terakhir ETL</th>
+                                <th>Terakhir dimuat</th>
                                 <th class="text-center">Status</th>
                                 <th>Kelengkapan</th>
                                 <th>Dampak pada indikator</th>
@@ -558,9 +531,7 @@
                     </table>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-                    <button type="button" class="ov-btn-ghost"><i class="bi bi-book me-1"></i>Lihat definisi KPI</button>
-                    <button type="button" class="ov-btn-ghost"><i class="bi bi-diagram-3 me-1"></i>Asal kolom sumber</button>
-                    <span class="ov-note ms-auto">Periode data: Mar 2024 – 30 Nov 2026 · Versi KPI: v1.3</span>
+                    @include('Ketangguhan-Bencana.guide')
                 </div>
             </div>
         </div>
@@ -623,7 +594,7 @@
 
             new Chart(document.getElementById('quarterChart'), {
                 type: 'bar',
-                data: { labels: quarterData.labels, datasets: [...barSets, previousLine] },
+                data: { labels: quarterData.labels, datasets: quarterData.labels.length > 4 ? [...barSets, previousLine] : barSets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -677,17 +648,10 @@
             // 4) Peta intensitas dampak
             const kejadianMap = @json($mapEvents);
 
-            let mapMode = 'dampak';
+            const losses = @json($mapLoss);
+            let mapMode = 'kejadian';
+            const mapLabel = () => ({kejadian: ' kejadian', dampak: ' meninggal', loss: ' rupiah'})[mapMode];
             let geoLayer = null;
-
-            function colorDampak(v) {
-                if (!v) return '#eef2f7';
-                if (v >= 1500) return '#5f8f6f';
-                if (v >= 800) return '#7aa889';
-                if (v >= 300) return '#a8c4ae';
-                if (v >= 150) return '#cddcd0';
-                return '#e3ece5';
-            }
 
             function colorKejadian(v) {
                 if (!v) return '#eef2f7';
@@ -698,12 +662,14 @@
 
             function valueFor(name) {
                 if (mapMode === 'kejadian') return kejadianMap[name] || 0;
-                return mapDampak[name] || 0;
+                return (mapMode === 'loss' ? losses : mapDampak)[name] || 0;
             }
 
             function fillFor(name) {
                 const v = valueFor(name);
-                return mapMode === 'kejadian' ? colorKejadian(v) : colorDampak(v);
+                if (mapMode === 'kejadian') return colorKejadian(v);
+                const max = Math.max(1, ...Object.values(mapMode === 'loss' ? losses : mapDampak));
+                return v ? ['#cddcd0','#a8c4ae','#7aa889','#5f8f6f'][Math.ceil(v / max * 4) - 1] : '#eef2f7';
             }
 
             const map = L.map('ovMap', {
@@ -720,7 +686,7 @@
             const legend = L.control({ position: 'bottomleft' });
             legend.onAdd = function () {
                 const div = L.DomUtil.create('div', 'ov-map-legend');
-                div.innerHTML = '<div>Warga terdampak</div><div class="bar"></div><div class="ends"><span>Rendah</span><span>Tinggi</span></div>';
+                div.innerHTML = '<div>Intensitas</div><div class="bar"></div><div class="ends"><span>Rendah</span><span>Tinggi</span></div>';
                 return div;
             };
             legend.addTo(map);
@@ -740,7 +706,7 @@
                             layer.bindTooltip(
                                 '<strong>' + nama + '</strong><br>' +
                                 Number(valueFor(nama)).toLocaleString('id-ID') +
-                                (mapMode === 'kejadian' ? ' kejadian' : ' warga terdampak'),
+                                mapLabel(),
                                 { sticky: true, className: 'ov-map-tip' }
                             );
                             layer.on({
@@ -802,7 +768,7 @@
                                 layer.setTooltipContent(
                                     '<strong>' + layer.feature.properties.nama + '</strong><br>' +
                                     Number(valueFor(layer.feature.properties.nama)).toLocaleString('id-ID') +
-                                    (mapMode === 'kejadian' ? ' kejadian' : ' warga terdampak')
+                                    mapLabel()
                                 );
                             }
                         });
