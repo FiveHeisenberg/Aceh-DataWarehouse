@@ -105,7 +105,7 @@
             <!-- Logo -->
             <div class="d-flex align-items-center" style="width: 300px; flex-shrink: 0;">
                 <div class="d-flex align-items-center justify-content-center rounded-circle" style="width: 40px; height: 40px; background-color: #f0f0f0; border: 2px solid #d0d0d0; margin-right: 10px; flex-shrink: 0;">
-                    <span style="font-weight: 800; font-size: 16px; color: #1a1a2e;">A</span>
+                    <img src="{{ asset('images/Coat_of_arms_of_Aceh.svg.webp') }}" alt="PANCACITA" style="width: 28px; height: 28px; object-fit: contain;">
                 </div>
                 <div>
                     <div style="font-weight: 800; font-size: 14px; color: #1a1a2e; line-height: 1.2;">Aceh Data<br>Warehouse</div>
@@ -212,24 +212,6 @@
                     </div>
                 </div>
 
-                <!-- Pendapatan Daerah -->
-                <div class="mb-1 sidebar-menu-item">
-                    <a href="#submenuDispenda" data-bs-toggle="collapse" role="button"
-                       aria-expanded="{{ request()->routeIs('dispenda.*') ? 'true' : 'false' }}"
-                       aria-controls="submenuDispenda"
-                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-bank me-2" style="font-size: 18px;"></i>
-                            <span style="font-weight: 600; font-size: 14px;">Pendapatan Daerah</span>
-                        </div>
-                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
-                    </a>
-                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dispenda.*') ? 'show' : '' }}" id="submenuDispenda" data-bs-parent="#sidebarMenu">
-                        <a href="{{ route('dispenda.dashboard') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.dashboard') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Pendapatan</a>
-                        <a href="{{ route('dispenda.kepatuhan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.kepatuhan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepatuhan Pajak</a>
-                        <a href="{{ route('dispenda.potensi-objek') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.potensi-objek') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Potensi Objek Pajak</a>
-                    </div>
-                </div>
 
                 <!-- Kesehatan -->
                 <div class="mb-1 sidebar-menu-item">
@@ -269,6 +251,25 @@
                         <a href="{{ route('ekonomi-pangan.peternakan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.peternakan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Peternakan</a>
                         <a href="{{ route('ekonomi-pangan.pangan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.pangan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Pangan</a>
                         <a href="{{ route('ekonomi-pangan.perikanan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('ekonomi-pangan.perikanan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Perikanan</a>
+                    </div>
+                </div>
+
+                <!-- Pendapatan Daerah -->
+                <div class="mb-1 sidebar-menu-item">
+                    <a href="#submenuDispenda" data-bs-toggle="collapse" role="button"
+                       aria-expanded="{{ request()->routeIs('dispenda.*') ? 'true' : 'false' }}"
+                       aria-controls="submenuDispenda"
+                       class="d-flex align-items-center justify-content-between text-decoration-none p-2 rounded" style="color: #333;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-bank me-2" style="font-size: 18px;"></i>
+                            <span style="font-weight: 600; font-size: 14px;">Pendapatan Daerah</span>
+                        </div>
+                        <i class="bi bi-chevron-right chevron-icon" style="font-size: 14px;"></i>
+                    </a>
+                    <div class="collapse ms-4 mt-1 {{ request()->routeIs('dispenda.*') ? 'show' : '' }}" id="submenuDispenda" data-bs-parent="#sidebarMenu">
+                        <a href="{{ route('dispenda.dashboard') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.dashboard') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Ringkasan Pendapatan</a>
+                        <a href="{{ route('dispenda.kepatuhan') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.kepatuhan') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Kepatuhan Pajak</a>
+                        <a href="{{ route('dispenda.potensi-objek') }}" class="d-block text-decoration-none py-1 px-2 {{ request()->routeIs('dispenda.potensi-objek') ? 'active' : '' }}" style="font-size: 13px; color: #555;">Potensi Objek Pajak</a>
                     </div>
                 </div>
 
