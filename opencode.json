@@ -8,9 +8,12 @@
         "command": [
           "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe",
           "mcp",
-          "--attach",
-          "7979"
-        ]
+          "--automation-read-root",
+          "D:\\MAGANG\\project\\integrasi data warehouse\\dwh",
+          "--automation-write-root",
+          "D:\\MAGANG\\project\\integrasi data warehouse\\dwh"
+        ],
+        "enabled": true
       }
     }
   }
