@@ -1276,7 +1276,6 @@
             "time": "2026-08-24T09:15:32+00:00"
         },
         {
-<<<<<<< HEAD
             "name": "inertiajs/inertia-laravel",
             "version": "v3.5.1",
             "source": {
@@ -1349,8 +1348,6 @@
             "time": "2026-10-01T10:38:10+00:00"
         },
         {
-=======
->>>>>>> origin/fitur/sda-lingkungan
             "name": "laravel/framework",
             "version": "v12.69.3",
             "source": {
