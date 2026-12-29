@@ -42,7 +42,9 @@ class TagihanExport implements FromCollection, WithHeadings, WithMapping, WithSt
         // Mirip dengan DispendaController::dataTagihan()
         $query = $db->table('dwh.fact_dispenda_tagihan as ft')
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            })
             ->leftJoin('dwh.dim_dispenda_kategori_pajak as kp', 'ft.kategori_pajak_key', '=', 'kp.kategori_pajak_key')
             ->select(
                 'ft.id_tagihan',

@@ -32,7 +32,7 @@ class PotensiObjekExport implements FromCollection, WithHeadings, WithMapping, W
         // Wilayah distinct (1 baris per kab/kota).
         // $wilayah tetap query builder (bukan hasil get()) agar bisa dipakai joinSub().
         $wilayah = $db->table('dwh.dim_dukcapil_kabupaten_kota')
-            ->select('id_kabupaten_kota', 'nama_kabupaten_kota')
+            ->select(['nama_kabupaten_kota', DB::raw('id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci as id_kabupaten_kota')])
             ->distinct();
 
         // Base query objek pajak

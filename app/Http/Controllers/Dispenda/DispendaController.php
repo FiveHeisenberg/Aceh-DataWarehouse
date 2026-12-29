@@ -199,7 +199,9 @@ class DispendaController extends Controller
                 ->leftJoin('dwh.fact_dispenda_pembayaran as fp', 'ft.fact_tagihan_key', '=', 'fp.fact_tagihan_key')
                 ->leftJoin('dwh.dim_dispenda_waktu as dw', 'fp.waktu_bayar_key', '=', 'dw.waktu_key')
                 ->leftJoin('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
-                ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+                ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                    $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+                })
                 ->whereNotNull('k.nama_kabupaten_kota')
                 ->where('dw.tahun', $tahun)
                 ->select('k.id_kabupaten_kota', 'k.nama_kabupaten_kota as wilayah')
@@ -308,7 +310,9 @@ class DispendaController extends Controller
         // Base query dari fact_dispenda_tagihan dengan joins ke dimensi DWH Dispenda
         $baseQuery = $db->table('dwh.fact_dispenda_tagihan as ft')
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            })
             ->leftJoin('dwh.dim_dispenda_kategori_pajak as kp', 'ft.kategori_pajak_key', '=', 'kp.kategori_pajak_key');
 
         if ($search) {
@@ -379,7 +383,9 @@ class DispendaController extends Controller
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'ft.wajib_pajak_key', '=', 'wp.wajib_pajak_key')
             ->leftJoin('dwh.dim_dispenda_objek_pajak as op', 'ft.objek_pajak_key', '=', 'op.objek_pajak_key')
             ->leftJoin('dwh.dim_dispenda_kategori_pajak as kp', 'ft.kategori_pajak_key', '=', 'kp.kategori_pajak_key')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            })
             ->where('ft.id_tagihan', $id)
             ->select(
                 'ft.id_tagihan',
@@ -447,7 +453,9 @@ class DispendaController extends Controller
         $baseQuery = $db->table('dwh.dim_dispenda_objek_pajak as op')
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'op.nik_wp', '=', 'wp.nik_wp')
             ->join('dwh.dim_dispenda_kategori_pajak as kp', 'op.id_kategori', '=', 'kp.id_kategori')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota');
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            });
 
         if ($search) {
             $baseQuery->where(function ($q) use ($search) {
@@ -536,7 +544,9 @@ class DispendaController extends Controller
         $detail = $db->table('dwh.dim_dispenda_objek_pajak as op')
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'op.nik_wp', '=', 'wp.nik_wp')
             ->join('dwh.dim_dispenda_kategori_pajak as kp', 'op.id_kategori', '=', 'kp.id_kategori')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            })
             ->where('op.id_objek', $id)
             ->select(
                 'op.id_objek',
@@ -585,7 +595,7 @@ class DispendaController extends Controller
         // Wilayah distinct (1 baris per kab/kota) — HINDARI fan-out.
         // $wilayah tetap query builder (bukan hasil get()) agar bisa dipakai joinSub().
         $wilayah = $db->table('dwh.dim_dukcapil_kabupaten_kota')
-            ->select('id_kabupaten_kota', 'nama_kabupaten_kota')
+            ->select(['nama_kabupaten_kota', DB::raw('id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci as id_kabupaten_kota')])
             ->distinct();
 
         $wilayahOptions = (clone $wilayah)->orderBy('nama_kabupaten_kota')->get()->map(fn ($w) => ['id' => $w->id_kabupaten_kota, 'name' => self::labelWilayah((string) $w->nama_kabupaten_kota)])->values();
@@ -813,7 +823,7 @@ class DispendaController extends Controller
         // Wilayah distinct (1 baris per kab/kota) — HINDARI fan-out.
         // $wilayah tetap query builder (bukan hasil get()) agar bisa dipakai joinSub().
         $wilayah = $db->table('dwh.dim_dukcapil_kabupaten_kota')
-            ->select('id_kabupaten_kota', 'nama_kabupaten_kota')
+            ->select(['nama_kabupaten_kota', DB::raw('id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci as id_kabupaten_kota')])
             ->distinct();
 
         $wilayahOptions = (clone $wilayah)->orderBy('nama_kabupaten_kota')->get()->map(fn ($w) => ['id' => $w->id_kabupaten_kota, 'name' => self::labelWilayah((string) $w->nama_kabupaten_kota)])->values();

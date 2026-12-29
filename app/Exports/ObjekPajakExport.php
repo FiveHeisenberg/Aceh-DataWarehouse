@@ -40,7 +40,9 @@ class ObjekPajakExport implements FromCollection, WithHeadings, WithMapping, Wit
         $query = $db->table('dwh.dim_dispenda_objek_pajak as op')
             ->join('dwh.dim_dispenda_wajib_pajak as wp', 'op.nik_wp', '=', 'wp.nik_wp')
             ->join('dwh.dim_dispenda_kategori_pajak as kp', 'op.id_kategori', '=', 'kp.id_kategori')
-            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', 'wp.id_kabupaten_kota', '=', 'k.id_kabupaten_kota')
+            ->leftJoin('dwh.dim_dukcapil_kabupaten_kota as k', function ($join) {
+                $join->on('wp.id_kabupaten_kota', '=', DB::raw('k.id_kabupaten_kota COLLATE utf8mb4_0900_ai_ci'));
+            })
             ->select(
                 'op.id_objek',
                 'kp.nama_pajak',
